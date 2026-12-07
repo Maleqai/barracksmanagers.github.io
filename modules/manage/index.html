@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Building manager — Barracks Manager Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" />
+  <link rel="stylesheet" href="../../assets/css/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div>
+        <h1>Building manager</h1>
+        <p class="tagline" id="buildingName">Loading…</p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="card manage-card" id="statusCard">
+      <h2 class="section-title">Your building workbook</h2>
+      <div id="statusBody"><p class="hint">Loading…</p></div>
+    </div>
+
+    <div class="card manage-card">
+      <h2 class="section-title">Rooms out of service</h2>
+      <p class="hint">Vacant and renovation rooms skip cleaning days and sit out grounds draws. Change them on the <strong>Room status</strong> tab of your workbook.</p>
+      <ul class="today-status-list" id="roomStatusList"></ul>
+    </div>
+
+    <div class="card manage-card">
+      <h2 class="section-title">Links for your residents</h2>
+      <p class="hint">Share the site link (or a QR code of it) so residents open straight to your building.</p>
+      <ul class="manage-links" id="residentLinks"></ul>
+    </div>
+
+    <div class="card manage-card">
+      <h2 class="section-title">Setting up or handing over</h2>
+      <ul class="manage-links">
+        <li><a href="https://github.com/Maleqai/barracksmanagers.github.io/blob/main/docs/BUILDING_MANAGERS.md" target="_blank" rel="noopener">Building manager guide</a>: set up a workbook, what each tab does, handing over when you leave.</li>
+        <li><a href="../../docs/building-workbook-template.xlsx" download>Blank workbook template (.xlsx)</a></li>
+      </ul>
+    </div>
+  </main>
+
+  <script src="../../assets/js/core.js"></script>
+  <script src="manage.js"></script>
+</body>
+</html>

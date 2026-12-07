@@ -41,8 +41,9 @@ assets/css/style.css                 The one stylesheet
 modules/<id>/index.html              A module's page
 modules/<id>/<id>.js                 That page's rendering (DOM code)
 modules/<id>/<id>-logic.js           That module's pure logic (no DOM), if others need it
-modules/<id>/*.json                  Generated data the page reads
-site-data/                           Generated data shared by several modules
+modules/<id>/<building>/*.json       Generated data the page reads, per building
+site-data/<building>/                Generated data shared by several modules
+data/buildings/<building>/           One building's hand-edited inputs
 data/                                Hand-edited inputs (CSV or JSON)
 scripts/<verb>_<thing>.py            One script per pipeline job
 scripts/lib/                         Shared Python helpers
@@ -59,10 +60,17 @@ If two pages need the same helper, it goes there, not in a copy.
 script (`<id>.js`). Logic another page needs goes in `<id>-logic.js` as pure
 functions; only the shell pages (Today, My room) load other modules' logic
 files. Data more than one module needs is generated into `site-data/`
-(today `site-data/registry.json`: rooms, floors, timezone, and each room's
-vacant/renovation periods), which any page or script may read. Until every
-page has moved over, `modules/roster/rooms.json` is also still read
-read-only for the room list and timezone; new code reads `site-data/`.
+(`site-data/<building>/registry.json`: building, rooms, floors, timezone,
+each room's vacant/renovation periods and the ArMA link), which any page
+or script may read.
+
+**Buildings.** Everything except the SOP is per building. Inputs live in
+`data/buildings/<building>/`, outputs in `modules/<module>/<building>/`
+and `site-data/<building>/`. Scripts loop over `lib.buildings.load_buildings()`
+and take paths from the `Building` (`building.data`, `module_path`,
+`output_paths`); pages get theirs from `Barracks.loadBuilding(root)`
+(`building.data(module, file)`, `building.site(file)`). Never hardcode a
+building number or a single-building path.
 
 **Naming**
 
@@ -105,7 +113,7 @@ then logic files, then the page script, then `tabbar.js` last.
 **Use `window.Barracks` (core.js), never a local copy**, for:
 
 - `today(timeZone)`: today's date. Always pass the barracks timezone
-  (`rooms.json` `timezone`). Never use `new Date().toISOString()` or
+  (the building's `registry.json` or `rooms.json` `timezone`). Never use `new Date().toISOString()` or
   `getUTCDate()` on "now": the UTC date rolls over at 7-8 PM Eastern.
   Call it when you need it instead of storing it at load, so a page left
   open overnight stays right.
@@ -219,11 +227,16 @@ comment saying what it is and what it relies on.
 
 ## 7. Workflows
 
-- Every workflow that commits uses the shared `concurrency` group
-  `barracks-data-sync` and the pull-rebase-retry push loop the existing ones
-  use, and commits only the generated paths it owns.
-- A new script or a new file in `scripts/lib/` gets added to the `paths:`
-  triggers of the workflows that run it.
+- All data work runs in one workflow, `sync.yml`, as ordered steps (one
+  script each). A new data script is a new step in the right place, not a
+  new workflow: the order is what guarantees, say, that leave is in before
+  grounds draws are made.
+- A step that reads something outside the repo (a Google Form, a workbook)
+  has `continue-on-error: true` and is listed in the last step's `if:`, so
+  one unreachable building doesn't block the rest but the run still fails.
+- The workflow commits only generated paths (`modules/`, `site-data/`)
+  and workbook snapshots (`data/buildings/`), uses the `barracks-data-sync`
+  concurrency group and the pull-rebase-retry push loop.
 - Bot commit messages end in `[automated]`.
 
 ## 8. Testing and checking a change

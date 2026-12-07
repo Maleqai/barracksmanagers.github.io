@@ -51,7 +51,7 @@ This page is the step-by-step for a new module.
   changes required for routine updates. Prefer the CSV-in/JSON-out pattern
   used by the roster and calendar modules (`data/*.csv` -> a script in
   `scripts/` -> `modules/<id>/*.json`, wired into
-  `.github/workflows/sync-data.yml`) for any module a non-technical person
+  `.github/workflows/sync.yml`) for any module a non-technical person
   will maintain — it keeps updates to "edit a spreadsheet" instead of
   "hand-edit JSON," and gives you a place to validate input and document
   what should (and shouldn't) go in it. See `data/README.md` for the

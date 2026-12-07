@@ -1526,3 +1526,47 @@ body:has(main.wide) .site-header .header-inner {
   font-family: inherit;
   font-weight: 700;
 }
+
+/* Building picker in the page header (core.js renderBuildingSwitch); only
+   shown when the site serves more than one building. */
+.building-switch select {
+  min-height: var(--tap);
+  margin-top: 0.5rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+/* ---------- Building manager page ---------- */
+
+.manage-card {
+  margin-bottom: 1rem;
+}
+
+.manage-ok {
+  color: var(--done);
+  font-weight: 700;
+}
+
+.manage-problem {
+  border-left: 4px solid var(--danger);
+  padding-left: 0.8rem;
+}
+
+.manage-problem p {
+  margin: 0.4rem 0 0;
+}
+
+.manage-links {
+  margin: 0.6rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.manage-links li {
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}

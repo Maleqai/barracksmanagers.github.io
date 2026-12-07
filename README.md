@@ -41,9 +41,19 @@ The homepage (`index.html`) shows a quick "today's cleaning duty" / "next
 event" summary and links out to every registered module (via
 `modules.json`).
 
+## Buildings and their managers
+
+The site serves every building listed in `data/buildings.csv`; each one
+runs on its own (its own rooms, roster, grounds draws, events and Forms)
+and follows the same SOP. A building's manager runs it from a Google Sheet
+they own, without a GitHub account, and checks it at
+`modules/manage/?b=<building>`. The repo owner adds buildings and keeps a
+backup of every workbook. See
+[docs/BUILDING_MANAGERS.md](docs/BUILDING_MANAGERS.md).
+
 ## Updating the roster or calendar
 
-Don't hand-edit `modules/roster/rooms.json` or `modules/calendar/events.json`
+Don't hand-edit `modules/roster/<building>/rooms.json` or `modules/calendar/<building>/events.json`
 directly — they're generated automatically. Instead, edit the plain CSV
 files in [`data/`](data/README.md) and push/upload the change; a GitHub
 Action converts them and publishes the result within about a minute. See
@@ -52,8 +62,8 @@ what to review before publishing anything sourced from an official system.
 
 ## Duty-completion tracking
 
-`modules/roster/completions.json` is generated on an **hourly schedule**
-(`.github/workflows/sync-completions.yml` running `scripts/sync_completions.py`)
+`modules/roster/<building>/completions.json` is generated on an **hourly schedule**
+(`.github/workflows/sync.yml` running `scripts/sync_completions.py`)
 by pulling responses from a Google Form linked to a published Google
 Sheet — this is a separate pipeline from the CSV sync above, since it
 runs on a timer rather than only on a commit. See the
@@ -63,8 +73,8 @@ done, the site simply shows no checkmarks and hides the report button.
 
 ## Leave/TDY unavailability tracking
 
-`modules/roster/unavailability.json` follows the exact same pattern
-(`.github/workflows/sync-unavailability.yml` running
+`modules/roster/<building>/unavailability.json` follows the exact same pattern
+(`.github/workflows/sync.yml` running
 `scripts/sync_unavailability.py`, hourly) against its own Google
 Form/Sheet, where residents report a room + start/end date range. See the
 [`unavailability-config.json` section of `data/README.md`](data/README.md#unavailability-configjson--flagging-rooms-on-leavetdy)
@@ -83,17 +93,22 @@ assets/js/dashboard.js    Today (home) page
 assets/js/myroom-store.js Remembers the resident's room on this device
 assets/js/tabbar.js       Bottom tab bar on every page
 data/                     Editable CSV/JSON data + the sync pipelines' docs
-  roster.csv               Room/floor list
-  roster-config.json        Rotation start date
-  roster-tasks.csv          Weekly cleaning checklist by weekday
-  roster-notes.json         Standing notes shown on the roster page
-  completions-config.json   Google Form/Sheet links for duty tracking
-  unavailability-config.json  Google Form/Sheet links for leave/TDY tracking
-  events.csv                Calendar events
-  sop-content.json          Full Barracks SOP text, structured for search
-  beautification-config.json  Area beautification schedule (anchor date, interval, room count)
+  buildings.csv             The buildings the site serves (number, name)
+  sop-content.json          Full Barracks SOP text, structured for search (all buildings)
+  workorders-config.json    The ArMA "Report a problem" link
+  buildings/<building>/     One building's own files:
+    roster.csv               Room/floor list
+    roster-config.json       Rotation start date, timezone
+    roster-tasks.csv         Weekly cleaning checklist by weekday
+    roster-notes.json        Standing notes shown on the roster page
+    room-status.csv          Vacant/renovation rooms
+    events.csv               Calendar events
+    beautification-config.json  Area beautification schedule
+    completions-config.json  Google Form/Sheet links for duty tracking
+    unavailability-config.json  Google Form/Sheet links for leave/TDY tracking
 scripts/
-  build_data.py            Converts data/*.csv,*.json into modules/*/*.json and site-data/registry.json
+  build_data.py            Converts data/ into modules/<module>/<building>/*.json and site-data/
+  fetch_workbooks.py       Brings in building managers' Google Sheets (data/buildings/<id>/)
   build_schedules.py       Freezes past days; generates roster schedule + beautification draws
   sync_completions.py      Pulls Form responses into completions.json
   sync_unavailability.py   Pulls Form responses into unavailability.json
@@ -103,31 +118,36 @@ tests/
   js/                      Tests for core.js and the *-logic.js files (node --test)
 docs/
   CODING_STANDARD.md       How code here is written; read before changing anything
+  BUILDING_MANAGERS.md     Running a building from a Google Sheet; adding and restoring buildings
+  building-workbook-template.xlsx  Blank workbook for a new building manager
 .github/workflows/
   checks.yml               Runs the tests and a dry data build on every pull request
-  sync-data.yml            Runs build_data.py + build_schedules.py on push and daily
-  sync-completions.yml     Runs sync_completions.py hourly + on push
-  sync-unavailability.yml  Runs sync_unavailability.py hourly + on push
+  sync.yml                 The data pipeline: workbooks, build, Form syncs, schedules; hourly + on push
 site-data/
-  registry.json            Generated — rooms and vacant/renovation periods every module shares
+  buildings.json           Generated — the buildings pages can pick from
+  <building>/registry.json Generated — rooms, vacant/renovation periods, ArMA link
+  <building>/status.json   Generated — whether the building's workbook was read (manager page)
+                           (site-data/registry.json and modules/*/*.json without a building
+                           folder are temporary copies of the first building for old cached pages)
 modules/
+  manage/                 Building manager page (?b=<building>); not in the tab bar
   myroom/
     index.html
     myroom.js             One resident's duties, from the roster + beautification data
   calendar/
     index.html
     calendar.js
-    events.json           Generated — don't edit directly
+    <building>/events.json  Generated — don't edit directly
   roster/
     index.html
     roster.js
     roster-logic.js       Rotation, completion and missed-duty logic (also used by Today and My room)
-    rooms.json            Generated — don't edit directly
-    schedule.json         Generated — day-by-day rooms; past days frozen
-    tasks.json            Generated — don't edit directly
-    notes.json            Generated — don't edit directly
-    completions.json      Generated — don't edit directly
-    unavailability.json   Generated — don't edit directly
+    <building>/rooms.json            Generated — don't edit directly
+    <building>/schedule.json         Generated — day-by-day rooms; past days frozen
+    <building>/tasks.json            Generated — don't edit directly
+    <building>/notes.json            Generated — don't edit directly
+    <building>/completions.json      Generated — don't edit directly
+    <building>/unavailability.json   Generated — don't edit directly
   sop/
     index.html
     sop.js                Renders the SOP text and powers the keyword search
@@ -137,8 +157,8 @@ modules/
     index.html
     beautification.js         Renders the module page
     beautification-logic.js   Shared helpers for reading draws (used by dashboard too)
-    config.json                Generated — don't edit directly
-    draws.json                 Generated — past draws frozen, next 6 upcoming
+    <building>/config.json     Generated — don't edit directly
+    <building>/draws.json      Generated — past draws frozen, next 6 upcoming
 ```
 
 ## Running locally

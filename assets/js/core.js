@@ -191,13 +191,93 @@
     });
   }
 
+  // -------------------------------------------------------- buildings
+  //
+  // Each building has its own roster, draws, events and room registry,
+  // published under modules/<module>/<building>/ and site-data/<building>/.
+  // site-data/buildings.json lists them. A page shows one building: the
+  // one in the link (?b=25412, used by QR codes), else the one this phone
+  // last showed, else the first listed.
+
+  const BUILDING_KEY = "barracks.building";
+
+  function pickBuilding(buildings, fromUrl, saved) {
+    const ids = (buildings || []).map((b) => b.id);
+    if (fromUrl && ids.includes(fromUrl)) return fromUrl;
+    if (saved && ids.includes(saved)) return saved;
+    return ids[0] || "";
+  }
+
+  function readSaved(key) {
+    try {
+      return global.localStorage.getItem(key) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function save(key, value) {
+    try {
+      global.localStorage.setItem(key, value);
+    } catch (e) {
+      // Private browsing: the page still works, it just won't remember.
+    }
+  }
+
+  // root is the path from the page to the site root: "" for the home
+  // page, "../../" for modules/<id>/index.html. Resolves to
+  //   { id, name, all, data(module, file), site(file) }
+  // where data() and site() give this building's file paths.
+  function loadBuilding(root) {
+    return fetchJson(`${root}site-data/buildings.json`).then((index) => {
+      const all = index.buildings || [];
+      const fromUrl = new URL(global.location.href).searchParams.get("b");
+      const id = pickBuilding(all, fromUrl, readSaved(BUILDING_KEY));
+      if (!id) throw new Error("site-data/buildings.json lists no buildings");
+      save(BUILDING_KEY, id);
+      const found = all.find((b) => b.id === id);
+      return {
+        id,
+        name: found.name,
+        all,
+        data: (module, file) => `${root}modules/${module}/${id}/${file}`,
+        site: (file) => `${root}site-data/${id}/${file}`,
+      };
+    });
+  }
+
+  // A building picker in the page header, only when there's more than one
+  // building. Switching saves the choice and reloads the page.
+  function renderBuildingSwitch(building) {
+    const header = document.querySelector(".site-header .header-inner");
+    if (!header || building.all.length < 2) return;
+    const label = el("label", "building-switch");
+    label.appendChild(el("span", "visually-hidden", "Building"));
+    const select = el("select");
+    building.all.forEach((b) => {
+      const option = el("option", null, b.name);
+      option.value = b.id;
+      option.selected = b.id === building.id;
+      select.appendChild(option);
+    });
+    select.addEventListener("change", () => {
+      save(BUILDING_KEY, select.value);
+      const url = new URL(global.location.href);
+      url.searchParams.set("b", select.value);
+      url.searchParams.delete("room"); // room numbers belong to a building
+      global.location.href = url.toString();
+    });
+    label.appendChild(select);
+    header.appendChild(label);
+  }
+
   // ------------------------------------------------------------ rooms
 
-  // site-data/registry.json is the room list every module shares, with
-  // each room's vacant/renovation periods (data/room-status.csv). Pages
-  // that show a room load it optionally: an old cached page or a missing
-  // file just means no status badges.
-  const REGISTRY_PATH = "site-data/registry.json";
+  // site-data/<building>/registry.json is the room list every module
+  // shares, with each room's vacant/renovation periods
+  // (data/buildings/<building>/room-status.csv) and the ArMA link. Pages
+  // that show a room load it optionally: a missing file just means no
+  // status badges.
 
   // The vacant/renovation period covering room on dateStr, or null:
   // { room, floor, status: "vacant" | "renovation", from, until, note }.
@@ -227,7 +307,9 @@
   }
 
   global.Barracks = {
-    REGISTRY_PATH,
+    pickBuilding,
+    loadBuilding,
+    renderBuildingSwitch,
     workOrderLocation,
     workOrderUrl,
     roomStatusOn,

@@ -232,16 +232,26 @@
       .join("");
   }
 
+  // The building this page shows (B.loadBuilding), set before anything loads.
+  let building = null;
+
   function loadRoster() {
-    return Promise.all([
-      B.fetchJson("modules/roster/rooms.json"),
-      B.fetchJson("modules/roster/schedule.json"),
-      B.fetchJson("modules/roster/tasks.json"),
-      B.fetchJson("modules/roster/completions.json"),
-      B.fetchJson("modules/roster/unavailability.json"),
-      // Optional: only used for the ArMA "Report a problem" link.
-      B.fetchJson(B.REGISTRY_PATH).catch(() => null),
-    ]).then(([rooms, schedule, tasks, completions, unavailability, registry]) => {
+    return B.loadBuilding("").then((b) => {
+      building = b;
+      B.renderBuildingSwitch(building);
+      const file = (name) => B.fetchJson(building.data("roster", name));
+      // A new building has no completions or leave reports until its first
+      // hourly sync, so those two start empty instead of failing the page.
+      return Promise.all([
+        file("rooms.json"),
+        file("schedule.json"),
+        file("tasks.json"),
+        file("completions.json").catch(() => ({ completions: [] })),
+        file("unavailability.json").catch(() => ({ unavailable: [] })),
+        // Optional: only used for vacant/renovation and the ArMA link.
+        B.fetchJson(building.site("registry.json")).catch(() => null),
+      ]);
+    }).then(([rooms, schedule, tasks, completions, unavailability, registry]) => {
       barracksTimeZone = rooms.timezone || "";
       roster = {
         rooms, schedule, tasks, completions, unavailability, registry,
@@ -261,7 +271,7 @@
     const roomsEl = document.getElementById("beautRooms");
     const load = drawsData
       ? Promise.resolve(drawsData)
-      : B.fetchJson("modules/beautification/draws.json");
+      : B.fetchJson(building.data("beautification", "draws.json"));
     load
       .then((draws) => {
         drawsData = draws;
@@ -289,7 +299,7 @@
   }
 
   function renderNextEvent() {
-    B.fetchJson("modules/calendar/events.json")
+    B.fetchJson(building.data("calendar", "events.json"))
       .then((events) => {
         const today = todayStr();
         const upcoming = events
@@ -347,6 +357,12 @@
       document.getElementById("todayDuty").innerHTML = `<li class="empty-state">Couldn't load the roster.</li>`;
     })
     .then(() => {
+      if (!building) {
+        // site-data/buildings.json didn't load, so nothing else can.
+        document.getElementById("beautDate").textContent = "Couldn't load.";
+        document.getElementById("nextEventTitle").textContent = "Couldn't load events.";
+        return;
+      }
       renderNextEvent();
       renderNextBeautification();
     });

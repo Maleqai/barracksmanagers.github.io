@@ -6,39 +6,52 @@ import unittest
 from helpers import SCRIPTS  # also puts scripts/ on sys.path
 
 import build_data as bd
+from lib import ScriptError
+from lib.buildings import load_buildings, parse_buildings
 
 
 class RealDataBuildsTest(unittest.TestCase):
-    def test_every_builder_accepts_the_committed_data(self):
+    def test_every_building_builds_from_the_committed_data(self):
         self.assertTrue((SCRIPTS / "build_data.py").exists())
-        rooms = bd.build_roster()
-        self.assertTrue(rooms["floors"])
-        bd.build_roster_tasks()
-        bd.build_roster_notes()
-        bd.build_events()
+        work_orders = bd.read_work_orders_config()
+        self.assertTrue(work_orders["armaUrl"].startswith("https://"))
+        for building in load_buildings():
+            with self.subTest(building=building.id):
+                files = bd.build_building(building, work_orders)
+                rooms = files[("roster", "rooms.json")]
+                self.assertTrue(rooms["floors"])
+                all_rooms = {r for f in rooms["floors"] for r in f["rooms"]}
+                self.assertTrue(set(files[("beautification", "config.json")]["rooms"]) <= all_rooms)
+                self.assertEqual(files[("site", "registry.json")]["building"]["id"], building.id)
         bd.build_sop()
-        beaut = bd.build_beautification()
-        all_rooms = {r for f in rooms["floors"] for r in f["rooms"]}
-        self.assertTrue(set(beaut["rooms"]) <= all_rooms)
-
-    def test_committed_room_status_is_valid(self):
-        rooms = bd.build_roster()
-        room_to_floor = {r: f["name"] for f in rooms["floors"] for r in f["rooms"]}
-        bd.parse_room_status(bd.read_optional_csv_rows(bd.DATA / "room-status.csv"), room_to_floor)
-
-    def test_committed_buildings_are_valid(self):
-        self.assertEqual(len(bd.parse_buildings(bd.read_csv_rows(bd.DATA / "buildings.csv"))), 1)
-
-    def test_committed_work_orders_config_is_valid(self):
-        self.assertTrue(bd.read_work_orders_config()["armaUrl"].startswith("https://"))
 
 
 class BuildingsTest(unittest.TestCase):
     def test_id_must_be_link_safe_and_name_defaults(self):
-        self.assertEqual(bd.parse_buildings([{"building": "25412", "name": ""}]),
-                         [{"id": "25412", "name": "Building 25412"}])
-        with self.assertRaisesRegex(bd.DataError, "line 2"):
-            bd.parse_buildings([{"building": "254 12", "name": ""}])
+        [b] = parse_buildings([{"building": "25412", "name": "", "workbook": ""}])
+        self.assertEqual((b.id, b.name, b.is_default), ("25412", "Building 25412", True))
+        with self.assertRaisesRegex(ScriptError, "line 2"):
+            parse_buildings([{"building": "254 12", "name": ""}])
+
+    def test_first_building_is_the_default_and_ids_are_unique(self):
+        rows = [{"building": "25412", "name": ""}, {"building": "25413", "name": "B"}]
+        self.assertEqual([b.is_default for b in parse_buildings(rows)], [True, False])
+        with self.assertRaisesRegex(ScriptError, "twice"):
+            parse_buildings(rows + [{"building": "25413", "name": ""}])
+
+    def test_new_workbook_building_waits_for_its_first_import(self):
+        repo, waiting = parse_buildings([
+            {"building": "25412", "name": ""},
+            {"building": "no-such-building", "name": "", "workbook": "https://example.com/pub?output=xlsx"},
+        ])
+        self.assertTrue(repo.ready)
+        self.assertFalse(waiting.ready)  # no data/buildings/no-such-building/ yet
+
+    def test_only_the_default_building_also_writes_the_old_paths(self):
+        first, second = parse_buildings([{"building": "a"}, {"building": "b"}])
+        self.assertEqual([p.parts[-3:] for p in first.output_paths("roster", "schedule.json")],
+                         [("roster", "a", "schedule.json"), ("modules", "roster", "schedule.json")])
+        self.assertEqual(len(second.output_paths("roster", "schedule.json")), 1)
 
 
 class RoomStatusTest(unittest.TestCase):

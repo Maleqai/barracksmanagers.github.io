@@ -439,16 +439,23 @@
     renderView();
   });
 
-  Promise.all([
-    B.fetchJson("rooms.json"),
-    B.fetchJson("schedule.json"),
-    B.fetchJson("tasks.json"),
-    B.fetchJson("notes.json"),
-    B.fetchJson("completions.json"),
-    B.fetchJson("unavailability.json"),
-    // Optional: without it the page just shows no vacant/renovation badges.
-    B.fetchJson(`../../${B.REGISTRY_PATH}`).catch(() => null),
-  ])
+  B.loadBuilding("../../")
+    .then((building) => {
+      B.renderBuildingSwitch(building);
+      const file = (name) => B.fetchJson(building.data("roster", name));
+      // A new building has no completions or leave reports until its first
+      // hourly sync, so those two start empty instead of failing the page.
+      return Promise.all([
+        file("rooms.json"),
+        file("schedule.json"),
+        file("tasks.json"),
+        file("notes.json"),
+        file("completions.json").catch(() => ({ completions: [] })),
+        file("unavailability.json").catch(() => ({ unavailable: [] })),
+        // Optional: without it the page just shows no vacant/renovation badges.
+        B.fetchJson(building.site("registry.json")).catch(() => null),
+      ]);
+    })
     .then(([rooms, schedule, tasks, notes, completions, unavailability, registry]) => {
       registryData = registry;
       roomsData = rooms;

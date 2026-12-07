@@ -64,3 +64,11 @@ test("work order location and link come from the registry", () => {
   assert.equal(B.workOrderUrl(registry), "https://www.armymaintenance.com");
   assert.equal(B.workOrderUrl({ workOrders: { armaUrl: "" } }), "");
 });
+
+test("pickBuilding: the link wins, then this phone's last choice, then the first", () => {
+  const list = [{ id: "25412", name: "Building 25412" }, { id: "25413", name: "Building 25413" }];
+  assert.equal(B.pickBuilding(list, "25413", "25412"), "25413");
+  assert.equal(B.pickBuilding(list, "", "25413"), "25413");
+  assert.equal(B.pickBuilding(list, "99999", "gone"), "25412"); // unknown ids fall back
+  assert.equal(B.pickBuilding([], "", ""), "");
+});

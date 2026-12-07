@@ -12,14 +12,6 @@ MODULES = ROOT / "modules"
 # scripts read it; only the data workflows write it.
 SITE_DATA = ROOT / "site-data"
 
-ROOMS_PATH = MODULES / "roster" / "rooms.json"
-SCHEDULE_PATH = MODULES / "roster" / "schedule.json"
-UNAVAILABILITY_PATH = MODULES / "roster" / "unavailability.json"
-COMPLETIONS_PATH = MODULES / "roster" / "completions.json"
-BEAUT_CONFIG_PATH = MODULES / "beautification" / "config.json"
-DRAWS_PATH = MODULES / "beautification" / "draws.json"
-REGISTRY_PATH = SITE_DATA / "registry.json"
-
 
 def rel(path):
     """Path relative to the repo root, for messages."""
@@ -85,3 +77,10 @@ def write_if_changed(path, text, ignore_keys=()):
 
 def write_json_if_changed(path, data, ignore_keys=()):
     return write_if_changed(path, to_json_text(data), ignore_keys)
+
+
+def write_all_if_changed(paths, text, ignore_keys=()):
+    """write_if_changed() to each path (a building's file and, for the
+    default building, its old single-building path). True if any wrote."""
+    wrote = [write_if_changed(path, text, ignore_keys) for path in paths]
+    return any(wrote)

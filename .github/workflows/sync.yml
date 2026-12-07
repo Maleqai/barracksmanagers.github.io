@@ -1,0 +1,96 @@
+name: Sync site data
+
+# The one data pipeline. Every hour, and whenever data/ or the scripts
+# change, it runs every step in a fixed order and commits what changed:
+#
+#   1. fetch_workbooks.py      building managers' Google Sheets -> data/buildings/<id>/
+#   2. build_data.py           data/ -> modules/<module>/<id>/*.json, site-data/
+#   3. sync_unavailability.py  leave/TDY Form answers -> unavailability.json
+#   4. build_schedules.py      freeze past days; next roster days and grounds draws
+#                              (needs 3: rooms on leave sit out draws)
+#   5. sync_completions.py     duty-done Form answers -> completions.json
+#                              (needs 4: credits the room that was on duty)
+#
+# A Form or workbook that can't be read doesn't stop the other buildings or
+# the later steps: they run on the last good data, the run is marked failed
+# at the end so someone notices, and a workbook problem also shows on that
+# building's manager page. A bad edit to data/ in the repo stops the run
+# before anything is committed (and the PR check catches it first).
+
+on:
+  schedule:
+    # Hourly, at the top of the hour (UTC). GitHub may start it a few
+    # minutes late under load.
+    - cron: "0 * * * *"
+  push:
+    branches: [main]
+    paths:
+      - "data/**"
+      - "scripts/**"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+# Only one run at a time, so two runs never race to push.
+concurrency:
+  group: barracks-data-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Bring in building workbooks
+        id: workbooks
+        continue-on-error: true
+        run: python3 scripts/fetch_workbooks.py
+
+      - name: Build site data from data/
+        run: python3 scripts/build_data.py
+
+      - name: Sync leave/TDY reports
+        id: unavailability
+        continue-on-error: true
+        run: python3 scripts/sync_unavailability.py
+
+      - name: Freeze past days; build roster schedule and grounds draws
+        run: python3 scripts/build_schedules.py
+
+      - name: Sync duty completions
+        id: completions
+        continue-on-error: true
+        run: python3 scripts/sync_completions.py
+
+      - name: Commit and push if anything changed
+        run: |
+          git config user.name "barracks-data-sync[bot]"
+          git config user.email "actions@users.noreply.github.com"
+          # Only generated files and workbook snapshots; never hand edits.
+          if [ -z "$(git status --porcelain -- data/buildings/ modules/ site-data/)" ]; then
+            echo "No changes to publish."
+          else
+            git add -A -- data/buildings/ modules/ site-data/
+            git commit -m "Sync site data [automated]"
+            # Someone may have pushed since checkout -- replay this commit
+            # on top of theirs and try again.
+            for attempt in 1 2 3; do
+              git pull --rebase origin main && git push && exit 0
+              sleep $((attempt * 5))
+            done
+            exit 1
+          fi
+
+      - name: Fail the run if a Form or workbook couldn't be read
+        if: steps.workbooks.outcome == 'failure' || steps.unavailability.outcome == 'failure' || steps.completions.outcome == 'failure'
+        run: |
+          echo "One of the sync steps failed; see its log above. Everything else was published."
+          exit 1

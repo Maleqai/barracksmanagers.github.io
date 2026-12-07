@@ -150,7 +150,9 @@ the "report your duty" link/button. Nothing breaks by leaving this unset.
      Which floor's duty are you confirming as complete?
      ```
      with options `Floor 1`, `Floor 2`, `Floor 3` (match your floor
-     names in `roster.csv` exactly if you ever rename them).
+     names in `roster.csv` exactly if you ever rename them). A
+     **checkboxes** question works too: if someone ticks several floors
+     in one response, each ticked floor is counted as complete.
    - An **optional**, **short answer** question titled `Notes (optional)`
      — e.g. "trash still needs to go out," anything worth flagging to
      the next manager. This is optional to fill out and optional to
@@ -168,7 +170,9 @@ the "report your duty" link/button. Nothing breaks by leaving this unset.
    In the Sheet, go to **File → Settings** and set the timezone. The
    site displays each timestamp as-is (no timezone conversion), so this
    needs to match wherever residents and managers actually are, or the
-   times shown on the roster page will be off.
+   times shown on the roster page will be off. It should also match the
+   `timezone` in `data/roster-config.json`, which is what the site uses
+   to decide what "today" is.
 5. **Publish the Sheet's response tab to the web as CSV.** Still in the
    Sheet: **File → Share → Publish to web**. Under "Link," pick the
    specific sheet/tab that holds the form responses (usually named "Form

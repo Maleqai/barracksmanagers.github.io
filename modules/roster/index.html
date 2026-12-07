@@ -4,70 +4,81 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cleaning Roster — Barracks Manager Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" />
   <link rel="stylesheet" href="../../assets/css/style.css" />
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
       <div>
-        <h1>🧹 Cleaning Roster</h1>
-        <p class="tagline">Rotating weekday room assignments, all 3 floors</p>
+        <h1>Cleaning roster</h1>
+        <p class="tagline">One room per floor cleans each weekday</p>
       </div>
-      <nav><a href="../../index.html">Dashboard</a></nav>
     </div>
   </header>
 
   <main>
-    <a class="back-link" href="../../index.html">&larr; Back to dashboard</a>
+    <div id="reportLinkWrap" class="stack-gap"></div>
 
-    <div id="reportLinkWrap" style="margin-bottom:1rem;"></div>
-
-    <div class="card" style="margin-bottom:1.5rem;">
-      <h2 class="section-title">Today's status</h2>
+    <section class="card stack-gap">
+      <h2 class="section-title">On duty today</h2>
       <ul class="today-status-list" id="todayStatusList"></ul>
-    </div>
+    </section>
 
-    <div class="card" style="margin-bottom:1.5rem;">
-      <h2 class="section-title">Unavailable (leave/TDY)</h2>
-      <ul class="unavailable-list" id="unavailableList"></ul>
-      <div id="reportUnavailableWrap" style="margin-top:0.9rem;"></div>
-    </div>
-
-    <div class="module-header">
-      <div class="month-nav">
-        <button id="prevMonth" aria-label="Previous month">&larr;</button>
-        <span class="month-label" id="monthLabel"></span>
-        <button id="nextMonth" aria-label="Next month">&rarr;</button>
+    <section class="stack-gap">
+      <div class="module-header">
+        <div class="month-nav">
+          <button type="button" id="prevMonth" aria-label="Previous month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <span class="month-label" id="monthLabel"></span>
+          <button type="button" id="nextMonth" aria-label="Next month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <button id="todayBtn" class="today-btn" type="button">Today</button>
       </div>
-      <button id="todayBtn" class="back-link" style="border:1px solid var(--border); border-radius:6px; padding:0.35rem 0.7rem; background:var(--card-bg); cursor:pointer;">Jump to today</button>
-    </div>
+      <div class="card">
+        <div class="calendar-grid" id="calendarGrid"></div>
+        <ul class="status-key" aria-label="Key">
+          <li>Rows are Floor 1, 2, 3</li>
+          <li><span class="swatch is-done"></span>Done</li>
+          <li><span class="swatch is-away"></span>Away (leave or TDY)</li>
+          <li><span class="swatch is-today"></span>Today</li>
+        </ul>
+      </div>
+    </section>
 
-    <div class="card" style="margin-bottom:1.5rem;">
-      <div class="calendar-grid" id="calendarGrid"></div>
-      <p class="empty-state" style="margin-top:0.5rem;">Weekends have no cleaning assignment. Each weekday shows the room on duty that day, per floor — top to bottom: Floor 1, Floor 2, Floor 3 (also color-coded by the left edge of each room number on smaller screens). A checkmark means that room's duty has been reported complete; a 🧳 means that room reported leave/TDY covering that date and can't complete duty.</p>
-    </div>
+    <details class="fold" open>
+      <summary>Away on leave or TDY</summary>
+      <div class="fold-body">
+        <ul class="unavailable-list" id="unavailableList"></ul>
+        <div id="reportUnavailableWrap" class="top-gap"></div>
+      </div>
+    </details>
 
-    <div class="card" style="margin-bottom:1.5rem;">
-      <h2 class="section-title">Weekly task checklist</h2>
-      <div class="floor-columns" id="taskGrid"></div>
-    </div>
+    <details class="fold">
+      <summary>What to clean each day</summary>
+      <div class="fold-body">
+        <div class="floor-columns" id="taskGrid"></div>
+      </div>
+    </details>
 
-    <div class="card" style="margin-bottom:1.5rem;">
-      <h2 class="section-title">Notes</h2>
-      <ul class="notes-list" id="notesList"></ul>
-    </div>
+    <details class="fold">
+      <summary>Notes</summary>
+      <div class="fold-body">
+        <ul class="notes-list" id="notesList"></ul>
+      </div>
+    </details>
 
-    <div class="card">
-      <h2 class="section-title">Rooms by floor</h2>
-      <div class="floor-columns" id="floorColumns"></div>
-    </div>
+    <details class="fold">
+      <summary>Rooms by floor</summary>
+      <div class="fold-body">
+        <div class="floor-columns" id="floorColumns"></div>
+      </div>
+    </details>
   </main>
-
-  <footer class="site-footer">
-    <p>This roster is generated from <code>data/roster.csv</code>, <code>data/roster-config.json</code>, <code>data/roster-tasks.csv</code>, <code>data/roster-notes.json</code>, <code>data/completions-config.json</code>, and <code>data/unavailability-config.json</code> — edit those, not the files in this folder.</p>
-  </footer>
 
   <script src="roster-logic.js"></script>
   <script src="roster.js"></script>
+  <script src="../../assets/js/tabbar.js"></script>
 </body>
 </html>

@@ -1,7 +1,11 @@
 # Adding a new module
 
 This site is built so new automation tasks can be bolted on without touching
-existing modules. Each module is self-contained folder under `modules/`.
+existing modules. Each module is a self-contained folder under `modules/`.
+
+Read [docs/CODING_STANDARD.md](docs/CODING_STANDARD.md) first: it has the
+rules for JavaScript, CSS, Python, data files, tests and pull requests.
+This page is the step-by-step for a new module.
 
 ## Steps
 
@@ -10,13 +14,17 @@ existing modules. Each module is self-contained folder under `modules/`.
    `modules/roster/index.html` or `modules/calendar/index.html` as a
    starting point — link the shared stylesheet with
    `<link rel="stylesheet" href="../../assets/css/style.css" />` (plus the
-   Archivo font `<link>` tags above it), and load the shared bottom tab bar
-   with `<script src="../../assets/js/tabbar.js"></script>` just before
-   `</body>`. To give the module its own tab, add it to `TABS` in
+   Archivo font `<link>` tags above it). At the end of `<body>`, load
+   `<script src="../../assets/js/core.js"></script>` first (shared date,
+   formatting and DOM helpers on `window.Barracks`), then your module's
+   scripts, then the shared bottom tab bar
+   `<script src="../../assets/js/tabbar.js"></script>` last. To give the module its own tab, add it to `TABS` in
    `assets/js/tabbar.js` (keep the bar to 5 tabs).
 3. **Add any data or logic files your module needs** inside its own folder
-   (e.g. a `.json` file for editable data, a `.js` file for behavior). Keep
-   them scoped to the module — don't reach into another module's files.
+   (e.g. a `.json` file for editable data, `<id>.js` for the page and
+   `<id>-logic.js` for pure logic other pages or tests need). Keep them
+   scoped to the module — don't load another module's page script. Add
+   tests for the logic under `tests/`.
 4. **Register the module** by adding an entry to `modules.json` at the repo
    root:
 
@@ -64,10 +72,20 @@ existing modules. Each module is self-contained folder under `modules/`.
   status color with text or an icon, and keep tap targets at least 44 px
   (`--tap`).
 - **Dates as `YYYY-MM-DD` strings**, parsed as UTC, so day-of-week
-  calculations don't shift based on the viewer's timezone (see
-  `modules/roster/roster-logic.js` for the pattern).
+  calculations don't shift based on the viewer's timezone. Use the helpers
+  in `assets/js/core.js` (`Barracks.today(timeZone)`, `formatDate`...)
+  instead of writing your own.
 
 ## Local testing
+
+Run the tests:
+
+```
+python3 -m unittest discover -s tests/python -t tests/python
+node --test tests/js/*.test.js
+```
+
+Then check the pages in a browser.
 
 Because pages load data via `fetch()`, opening `index.html` directly from
 disk (`file://`) will fail in most browsers due to CORS restrictions on

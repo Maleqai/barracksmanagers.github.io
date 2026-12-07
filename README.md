@@ -77,7 +77,10 @@ reassign the rotation itself.
 index.html               Dashboard — module grid + today's summary
 modules.json              Registry of modules shown on the dashboard
 assets/css/style.css      Shared styling for all pages
-assets/js/dashboard.js    Dashboard logic
+assets/js/core.js         Shared helpers every page loads first (dates, formatting, DOM, fetch)
+assets/js/dashboard.js    Today (home) page
+assets/js/myroom-store.js Remembers the resident's room on this device
+assets/js/tabbar.js       Bottom tab bar on every page
 data/                     Editable CSV/JSON data + the sync pipelines' docs
   roster.csv               Room/floor list
   roster-config.json        Rotation start date
@@ -93,7 +96,14 @@ scripts/
   build_schedules.py       Freezes past days; generates roster schedule + beautification draws
   sync_completions.py      Pulls Form responses into completions.json
   sync_unavailability.py   Pulls Form responses into unavailability.json
+  lib/                     Shared helpers for the scripts (paths, JSON output, Sheet CSV)
+tests/
+  python/                  Tests for the scripts (python3 -m unittest)
+  js/                      Tests for core.js and the *-logic.js files (node --test)
+docs/
+  CODING_STANDARD.md       How code here is written; read before changing anything
 .github/workflows/
+  checks.yml               Runs the tests and a dry data build on every pull request
   sync-data.yml            Runs build_data.py + build_schedules.py on push and daily
   sync-completions.yml     Runs sync_completions.py hourly + on push
   sync-unavailability.yml  Runs sync_unavailability.py hourly + on push
@@ -108,7 +118,7 @@ modules/
   roster/
     index.html
     roster.js
-    roster-logic.js       Shared rotation + completion logic (used by dashboard too)
+    roster-logic.js       Rotation, completion and missed-duty logic (also used by Today and My room)
     rooms.json            Generated — don't edit directly
     schedule.json         Generated — day-by-day rooms; past days frozen
     tasks.json            Generated — don't edit directly
@@ -153,6 +163,16 @@ Then visit `http://localhost:8000/`.
    will include the repo name. If you'd rather have it at the bare
    `https://<your-username>.github.io/` root, rename the repository to
    match your GitHub username exactly.)
+
+## Changing the code
+
+Read [docs/CODING_STANDARD.md](docs/CODING_STANDARD.md) first. Run the
+tests before opening a pull request:
+
+```
+python3 -m unittest discover -s tests/python -t tests/python
+node --test tests/js/*.test.js
+```
 
 ## Adding the next module
 

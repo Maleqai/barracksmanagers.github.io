@@ -26,7 +26,7 @@ import re
 import sys
 import urllib.request
 import urllib.error
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,9 +42,10 @@ DUTY_DAY_HEADER = "Which duty day are you completing?"
 # Other titles the duty day question is known to use on the live form.
 DUTY_DAY_HEADER_ALIASES = ["What day are you completing for?"]
 
-# How many days back a missed duty can still be made up. Overridable with
-# "makeUpWindowDays" in data/completions-config.json.
-DEFAULT_MAKE_UP_WINDOW_DAYS = 7
+# How many business days (Mon-Fri) after a missed duty it can still be made
+# up: 2 means a Thursday duty can be reported through the following Monday.
+# Overridable with "makeUpBusinessDays" in data/completions-config.json.
+DEFAULT_MAKE_UP_BUSINESS_DAYS = 2
 
 # How far back to keep completions in the published JSON. Full history
 # always remains in the Google Sheet itself -- this just keeps the file
@@ -183,7 +184,19 @@ def fetch_csv(url):
     return list(csv.DictReader(io.StringIO(text)))
 
 
-def build_completions(rows, rooms_data, schedule, make_up_window_days=DEFAULT_MAKE_UP_WINDOW_DAYS):
+def business_days_after(duty_date, submission_date):
+    """Weekdays strictly after duty_date, up to and including
+    submission_date: a Friday duty reported Saturday is 0, Monday is 1."""
+    count = 0
+    day = duty_date
+    while day < submission_date:
+        day += timedelta(days=1)
+        if day.weekday() < 5:
+            count += 1
+    return count
+
+
+def build_completions(rows, rooms_data, schedule, make_up_business_days=DEFAULT_MAKE_UP_BUSINESS_DAYS):
     if not rows:
         return []
 
@@ -231,11 +244,12 @@ def build_completions(rows, rooms_data, schedule, make_up_window_days=DEFAULT_MA
                 print(f"WARNING: row {i}: couldn't read duty day '{duty_raw}', skipping.", file=sys.stderr)
                 skipped += 1
                 continue
-            days_late = (submission_date - duty_date).days
-            if days_late < 0 or days_late > make_up_window_days:
+            late = business_days_after(duty_date, submission_date)
+            if duty_date > submission_date or late > make_up_business_days:
                 print(
                     f"WARNING: row {i}: duty day {duty_date} is "
-                    + ("after" if days_late < 0 else f"more than {make_up_window_days} days before")
+                    + ("after" if duty_date > submission_date
+                       else f"more than {make_up_business_days} business days before")
                     + f" the submission ({submission_date}), skipping.",
                     file=sys.stderr,
                 )
@@ -298,7 +312,7 @@ def completions_unchanged(path, output):
         current.get("completions") == output["completions"]
         and current.get("formUrl") == output["formUrl"]
         and current.get("prefill") == output["prefill"]
-        and current.get("makeUpWindowDays") == output["makeUpWindowDays"]
+        and current.get("makeUpBusinessDays") == output["makeUpBusinessDays"]
     )
 
 
@@ -316,9 +330,9 @@ def main():
     config = json.loads(config_path.read_text(encoding="utf-8"))
     url = (config.get("formResponsesCsvUrl") or "").strip()
     form_url = (config.get("formUrl") or "").strip()
-    make_up_window_days = config.get("makeUpWindowDays", DEFAULT_MAKE_UP_WINDOW_DAYS)
-    if not isinstance(make_up_window_days, int) or make_up_window_days < 0:
-        print("ERROR: data/completions-config.json: 'makeUpWindowDays' must be a whole number >= 0.", file=sys.stderr)
+    make_up_business_days = config.get("makeUpBusinessDays", DEFAULT_MAKE_UP_BUSINESS_DAYS)
+    if not isinstance(make_up_business_days, int) or make_up_business_days < 0:
+        print("ERROR: data/completions-config.json: 'makeUpBusinessDays' must be a whole number >= 0.", file=sys.stderr)
         sys.exit(1)
 
     output = {
@@ -329,7 +343,7 @@ def main():
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "formUrl": form_url,
         "prefill": prefill_entry_ids(config),
-        "makeUpWindowDays": make_up_window_days,
+        "makeUpBusinessDays": make_up_business_days,
         "completions": [],
     }
 
@@ -341,7 +355,7 @@ def main():
     try:
         rooms_data = load_rooms()
         rows = fetch_csv(url)
-        output["completions"] = build_completions(rows, rooms_data, load_schedule(), make_up_window_days)
+        output["completions"] = build_completions(rows, rooms_data, load_schedule(), make_up_business_days)
     except SyncError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)

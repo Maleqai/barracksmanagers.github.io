@@ -148,25 +148,33 @@
     return url.toString();
   }
 
-  // Duty days in the make-up window (completions.json "makeUpWindowDays",
-  // before today) that nobody reported done and that weren't covered by
-  // leave/TDY. Oldest first: [{ date, floor, room }].
+  // Past duty days that can still be made up: at most N business days
+  // (Mon-Fri) have passed since, N = completions.json "makeUpBusinessDays"
+  // (default 2, matching scripts/sync_completions.py). E.g. a Thursday duty
+  // can be reported Friday and Monday, not Tuesday. Returns the ones nobody
+  // reported done and that weren't covered by leave/TDY, oldest first:
+  // [{ date, floor, room }].
   function getMissedDuties(roomsData, scheduleData, completionsData, completionsIndex, unavailabilityIndex, today) {
-    const configured = completionsData && completionsData.makeUpWindowDays;
-    const windowDays = typeof configured === "number" ? configured : 7;
-    const todayDate = parseDateStr(today);
+    const configured = completionsData && completionsData.makeUpBusinessDays;
+    const businessDays = typeof configured === "number" ? configured : 2;
+    const cursor = parseDateStr(today);
+    const dates = [];
+    let passed = isWeekday(cursor) ? 1 : 0; // business days after the candidate, through today
+    while (passed <= businessDays) {
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+      if (!isWeekday(cursor)) continue;
+      dates.unshift(toDateStr(cursor));
+      passed++;
+    }
     const missed = [];
-    for (let back = windowDays; back >= 1; back--) {
-      const d = new Date(todayDate.getTime());
-      d.setUTCDate(d.getUTCDate() - back);
-      const dateStr = toDateStr(d);
+    dates.forEach((dateStr) => {
       getAssignmentsForDate(dateStr, roomsData, scheduleData).forEach((a) => {
         if (!a.room) return;
         if (getCompletion(completionsIndex, a.room, dateStr)) return;
         if (getUnavailability(unavailabilityIndex, a.room, dateStr)) return;
         missed.push({ date: dateStr, floor: a.floor, room: a.room });
       });
-    }
+    });
     return missed;
   }
 

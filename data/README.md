@@ -177,8 +177,10 @@ the "report your duty" link/button. Nothing breaks by leaving this unset.
      This is how residents report a **make-up** for a missed day: the
      submission is credited to the room that was on duty on the date
      they pick. Left blank, it counts for the day it was submitted. A
-     date in the future, or more than `makeUpWindowDays` (default 7)
-     before the submission, is skipped with a warning in the sync log.
+     date in the future, or more than `makeUpBusinessDays` (default 2)
+     business days before the submission, is skipped with a warning in
+     the sync log. Business days are Mon-Fri: a Thursday duty can be
+     made up Friday or Monday, a Friday duty through Tuesday.
    - An **optional**, **short answer** question titled `Notes (optional)`
      — e.g. "trash still needs to go out," anything worth flagging to
      the next manager. This is optional to fill out and optional to
@@ -261,8 +263,9 @@ press Submit:
    `data/completions-config.json` and commit. The sync works out which
    form fields are which from it.
 
-Until then the buttons simply open the blank form. `makeUpWindowDays` in
-the same file sets how many days back a missed duty can be made up.
+Until then the buttons simply open the blank form. `makeUpBusinessDays` in
+the same file sets how many business days after a missed duty it can
+still be made up (currently 2).
 
 ## `unavailability-config.json` — flagging rooms on leave/TDY
 

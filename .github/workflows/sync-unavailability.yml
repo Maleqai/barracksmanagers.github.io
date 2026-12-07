@@ -48,5 +48,12 @@ jobs:
           else
             git add modules/roster/unavailability.json
             git commit -m "Sync unavailability [automated]"
-            git push
+            # Another workflow may have pushed since checkout -- replay this
+            # commit on top of theirs and try again (only generated files
+            # are touched, so this never conflicts with real edits).
+            for attempt in 1 2 3; do
+              git pull --rebase origin main && git push && exit 0
+              sleep $((attempt * 5))
+            done
+            exit 1
           fi

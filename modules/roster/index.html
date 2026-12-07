@@ -19,9 +19,7 @@
     </div>
   </header>
 
-  <main>
-    <div id="reportLinkWrap" class="stack-gap"></div>
-
+  <main class="wide">
     <section class="card stack-gap">
       <h2 class="section-title">On duty today</h2>
       <ul class="today-status-list" id="todayStatusList"></ul>
@@ -42,15 +40,21 @@
         </div>
         <button id="todayBtn" class="today-btn" type="button">Today</button>
       </div>
-      <div class="card">
-        <div class="calendar-grid" id="calendarGrid"></div>
-        <ul class="status-key" aria-label="Key">
-          <li>Rows are Floor 1, 2, 3</li>
-          <li><span class="swatch is-done"></span>Done</li>
-          <li><span class="swatch is-away"></span>Away (leave or TDY)</li>
-          <li><span class="swatch is-today"></span>Today</li>
-        </ul>
+      <div class="view-toggle" role="group" aria-label="Show">
+        <button type="button" id="viewWeek" aria-pressed="true">Week</button>
+        <button type="button" id="viewMonth" aria-pressed="false">Month</button>
       </div>
+      <ol class="week-list" id="weekList" aria-label="This week's rooms, Floor 1 to 3 left to right"></ol>
+      <div class="card" id="monthCard" hidden>
+        <div class="calendar-grid" id="calendarGrid"></div>
+      </div>
+      <ul class="status-key" aria-label="Key">
+        <li>Floors 1, 2, 3 in order</li>
+        <li><span class="swatch is-you"></span>Your room</li>
+        <li><span class="swatch is-done"></span>Done</li>
+        <li><span class="swatch is-away"></span>Away (leave or TDY)</li>
+        <li><span class="swatch is-today"></span>Today</li>
+      </ul>
     </section>
 
     <details class="fold" open>
@@ -83,6 +87,7 @@
     </details>
   </main>
 
+  <script src="../../assets/js/myroom-store.js"></script>
   <script src="roster-logic.js"></script>
   <script src="roster.js"></script>
   <script src="../../assets/js/tabbar.js"></script>

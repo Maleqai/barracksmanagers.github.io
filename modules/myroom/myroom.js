@@ -12,7 +12,7 @@
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "barracks.myRoom";
+  const STORAGE_KEY = window.MyRoom ? window.MyRoom.KEY : "barracks.myRoom";
   const NEXT_DUTY_COUNT = 3;
   const UPCOMING_DRAWS = 6;
   const DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -89,7 +89,7 @@
       list.appendChild(row("today-status-row", "Today:", "you're not on cleaning duty."));
     } else if (unavailable) {
       list.appendChild(row("today-status-row is-unavailable", "Today:",
-        `you're on duty, but reported on leave/TDY through ${formatDay(unavailable.endDate)}.`));
+        `you're on duty, but reported leave or TDY through ${formatDay(unavailable.endDate)}.`));
     } else {
       const done = RL.getCompletion(data.completionsIndex, room, today);
       if (done) {
@@ -130,7 +130,7 @@
       const li = el("li", "myroom-duty");
       li.appendChild(el("strong", null, formatDay(dateStr)));
       const away = RL.getUnavailability(data.unavailabilityIndex, room, dateStr);
-      if (away) li.appendChild(el("span", "mini-unavailable", " 🧳 you reported leave/TDY"));
+      if (away) li.appendChild(el("span", "mini-unavailable", " (you reported leave or TDY)"));
       const tasks = (data.tasks.tasks || {})[DOW[RL.parseDateStr(dateStr).getUTCDay()]] || [];
       if (tasks.length) {
         const ul = el("ul", "myroom-task-list");
@@ -155,7 +155,7 @@
     if (last) text += ` Last picked ${formatDay(last.date)}.`;
     else if (!mine) text += " You haven't been picked yet.";
     if (mine && mine !== upcoming[0]) {
-      text += " Upcoming picks can still change if the room list or leave/TDY reports change.";
+      text += " Upcoming picks can still change if the room list or leave reports change.";
     }
     status.textContent = text;
   }
@@ -165,16 +165,16 @@
     list.innerHTML = "";
     const ranges = RL.getUpcomingUnavailability(data.unavailability, today).filter((u) => u.room === room);
     if (ranges.length === 0) {
-      list.appendChild(el("li", "empty-state", "No leave/TDY reported for your room."));
+      list.appendChild(el("li", "empty-state", "No leave or TDY reported for your room."));
     }
     ranges.forEach((u) => {
       list.appendChild(row("today-status-row is-unavailable",
-        `${formatDay(u.startDate)} – ${formatDay(u.endDate)}`, u.note || ""));
+        `${formatDay(u.startDate)} to ${formatDay(u.endDate)}`, u.note || ""));
     });
     const report = document.getElementById("leaveReport");
     report.innerHTML = "";
     if (data.unavailability.formUrl) {
-      report.appendChild(link(data.unavailability.formUrl, "Report leave/TDY", "report-unavailable-btn"));
+      report.appendChild(link(data.unavailability.formUrl, "Report leave or TDY", "report-unavailable-btn"));
     }
   }
 
@@ -201,7 +201,7 @@
     window.history.replaceState(null, "", url);
 
     const today = RL.todayStr(data.rooms.timezone);
-    document.getElementById("roomTitle").textContent = `Room ${room} · ${floor}`;
+    document.getElementById("roomTitle").textContent = `Room ${room}, ${floor}`;
     renderToday(room, floor, today);
     renderMissed(room, today);
     renderNextDuties(room, today);

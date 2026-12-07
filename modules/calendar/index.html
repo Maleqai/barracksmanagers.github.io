@@ -19,27 +19,29 @@
     </div>
   </header>
 
-  <main>
+  <main class="wide">
     <section class="card stack-gap">
       <h2 class="section-title">Upcoming events</h2>
       <ul class="event-list" id="upcomingList"></ul>
     </section>
 
-    <div class="module-header">
-      <div class="month-nav">
-        <button type="button" id="prevMonth" aria-label="Previous month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-        <span class="month-label" id="monthLabel"></span>
-        <button type="button" id="nextMonth" aria-label="Next month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <details class="fold" id="monthSection" open>
+      <summary>Month calendar</summary>
+      <div class="fold-body">
+      <div class="module-header">
+        <div class="month-nav">
+          <button type="button" id="prevMonth" aria-label="Previous month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <span class="month-label" id="monthLabel"></span>
+          <button type="button" id="nextMonth" aria-label="Next month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <button id="todayBtn" class="today-btn" type="button">Today</button>
       </div>
-      <button id="todayBtn" class="today-btn" type="button">Today</button>
-    </div>
 
-    <div class="card stack-gap">
       <div class="calendar-grid" id="calendarGrid"></div>
-    </div>
+      </div>
+    </details>
 
     <div id="detailPanel"></div>
-
   </main>
 
   <script src="../roster/roster-logic.js"></script>

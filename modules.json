@@ -1,36 +1,36 @@
 [
   {
     "id": "myroom",
-    "name": "My Room",
-    "description": "Enter your room number to see your next cleaning days, beautification picks, and anything you still need to report.",
+    "name": "My room",
+    "description": "Your next cleaning days, beautification picks and anything you still need to report.",
     "icon": "🚪",
     "path": "modules/myroom/index.html"
   },
   {
     "id": "calendar",
-    "name": "Event Calendar",
-    "description": "View upcoming inspections, drills, meetings, and other barracks events.",
+    "name": "Events",
+    "description": "Inspections, drills, meetings and other dates.",
     "icon": "📅",
     "path": "modules/calendar/index.html"
   },
   {
     "id": "roster",
-    "name": "Cleaning Roster",
-    "description": "Rotating weekday cleaning assignment across all rooms on 3 floors.",
+    "name": "Cleaning roster",
+    "description": "Who cleans which day, what to clean, and who is away.",
     "icon": "🧹",
     "path": "modules/roster/index.html"
   },
   {
     "id": "sop",
     "name": "Barracks SOP",
-    "description": "Search the Barracks Standard Operating Procedures for specific rules and policies.",
+    "description": "Search the barracks rules: visitors, quiet hours, alcohol, pets and more.",
     "icon": "📖",
     "path": "modules/sop/index.html"
   },
   {
     "id": "beautification",
-    "name": "Area Beautification",
-    "description": "Every 2 weeks, 5 rooms are picked for lawn care/beautification duty. Every room takes a turn before anyone repeats.",
+    "name": "Area beautification",
+    "description": "Which five rooms are on grounds duty, every two weeks.",
     "icon": "🌱",
     "path": "modules/beautification/index.html"
   }

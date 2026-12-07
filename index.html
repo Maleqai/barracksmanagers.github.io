@@ -12,36 +12,39 @@
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <div>
-        <h1>Barracks board</h1>
-        <p class="tagline">Cleaning duty, grounds detail, events and the SOP in one place</p>
-      </div>
+      <h1>Today</h1>
+      <p class="tagline" id="todayDate">&nbsp;</p>
     </div>
   </header>
 
-  <main>
-    <div class="today-grid" id="todayGrid">
-      <div class="card today-card">
-        <p class="label">Today's cleaning duty</p>
-        <ul class="duty-summary" id="todayDuty"><li>Loading…</li></ul>
-      </div>
-      <div class="card today-card">
-        <p class="label">Next event</p>
-        <p class="value" id="nextEventTitle">Loading…</p>
-        <p class="sub" id="nextEventSub"></p>
-      </div>
-      <div class="card today-card">
-        <p class="label">Next area beautification</p>
-        <p class="value" id="beautDate">Loading…</p>
-        <p class="sub" id="beautSub"></p>
-        <div class="beaut-mini-pills" id="beautRooms"></div>
-      </div>
-    </div>
+  <main class="home">
+    <section class="duty-hero" id="dutyHero" aria-live="polite">
+      <div class="duty-hero-body"><p class="duty-hero-kicker">Loading your duty…</p></div>
+    </section>
 
-    <h2 class="section-title">Modules</h2>
+    <section class="card stack-gap">
+      <h2 class="section-title" id="onDutyTitle">On duty today</h2>
+      <ul class="duty-summary" id="todayDuty"><li>Loading…</li></ul>
+    </section>
+
+    <section class="card stack-gap">
+      <h2 class="section-title">Area beautification</h2>
+      <p class="value" id="beautDate">Loading…</p>
+      <div class="beaut-mini-pills" id="beautRooms"></div>
+      <p class="sub" id="beautSub"></p>
+    </section>
+
+    <section class="card stack-gap">
+      <h2 class="section-title">Next event</h2>
+      <p class="value" id="nextEventTitle">Loading…</p>
+      <p class="sub" id="nextEventSub"></p>
+    </section>
+
+    <h2 class="subhead">All tools</h2>
     <div class="module-grid" id="moduleGrid"></div>
   </main>
 
+  <script src="assets/js/myroom-store.js"></script>
   <script src="modules/roster/roster-logic.js"></script>
   <script src="modules/beautification/beautification-logic.js"></script>
   <script src="assets/js/dashboard.js"></script>

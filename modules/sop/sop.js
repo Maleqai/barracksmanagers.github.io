@@ -275,6 +275,7 @@
       if (buildingsEl) outline.appendChild(foldSection(buildingsEl, "Annex B/D: Barracks buildings by unit"));
     })
     .catch((err) => {
-      outline.innerHTML = `<p class="empty-state">Couldn't load the SOP (${err.message}). If you're viewing this file directly from disk, serve it with a local web server instead — see the README.</p>`;
+      // Serving from disk (file://) also lands here; see the README.
+      outline.innerHTML = `<p class="empty-state">Couldn't load the SOP (${escapeHtml(err.message)}). Check your connection and reload.</p>`;
     });
 })();

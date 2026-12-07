@@ -1,38 +1,24 @@
 /* ============================================================
    Area Beautification — module page renderer.
-   Relies on window.BeautificationLogic (beautification-logic.js).
+   Relies on window.Barracks (core.js), window.BeautificationLogic
+   (beautification-logic.js) and window.MyRoom.
    ============================================================ */
 
 (function () {
   "use strict";
 
-  const MONTH_LABELS = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-  ];
+  const UPCOMING_DRAWS = 6;
+
+  const B = window.Barracks;
+  const BL = window.BeautificationLogic;
 
   const nextDateEl = document.getElementById("beautNextDate");
   const nextTimeEl = document.getElementById("beautNextTime");
   const nextRoomsEl = document.getElementById("beautNextRooms");
   const scheduleEl = document.getElementById("beautSchedule");
 
-  // Today in the barracks' timezone (config.timezone), so the "next"
-  // occurrence doesn't flip to the following one at 7-8 PM Eastern.
-  function todayStr(timeZone) {
-    return window.RosterLogic.todayStr(timeZone);
-  }
-
-  // "2026-09-11" -> "Friday, September 11, 2026"
   function formatLongDate(dateStr) {
-    const d = window.RosterLogic.parseDateStr(dateStr);
-    const dow = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.getUTCDay()];
-    return `${dow}, ${MONTH_LABELS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
-  }
-
-  function escapeHtml(s) {
-    const div = document.createElement("div");
-    div.textContent = s;
-    return div.innerHTML;
+    return B.formatDate(dateStr, "long");
   }
 
   const myRoom = window.MyRoom ? window.MyRoom.get() : "";
@@ -41,20 +27,21 @@
     return rooms
       .slice()
       .sort()
-      .map((r) => `<span class="beaut-room-pill${r === myRoom ? " is-you" : ""}">${escapeHtml(r)}</span>`)
+      .map((r) => `<span class="beaut-room-pill${r === myRoom ? " is-you" : ""}">${B.escapeHtml(r)}</span>`)
       .join("");
   }
 
-  fetch("draws.json", { cache: "no-store" })
-    .then((r) => r.json())
-    .then((config) => {
-      const today = todayStr(config.timezone);
-      const schedule = window.BeautificationLogic.getSchedule(config, today, 6);
+  B.fetchJson("draws.json")
+    .then((draws) => {
+      // Today in the barracks' timezone, so the "next" draw doesn't flip
+      // to the following one at 7-8 PM Eastern.
+      const today = B.today(draws.timezone);
+      const schedule = BL.getSchedule(draws, today, UPCOMING_DRAWS);
       const next = schedule[0];
       if (!next) throw new Error("no upcoming draws published yet");
 
       nextDateEl.textContent = formatLongDate(next.date);
-      nextTimeEl.textContent = `Starts at ${window.BeautificationLogic.formatTime(config.startTime)}`;
+      nextTimeEl.textContent = `Starts at ${B.formatClock(draws.startTime)}`;
       nextRoomsEl.innerHTML = roomPills(next.rooms);
 
       if (myRoom) {
@@ -82,6 +69,6 @@
     .catch((err) => {
       nextDateEl.textContent = "Unavailable";
       // Serving from disk (file://) also lands here; see the README.
-      scheduleEl.innerHTML = `<li class="empty-state">Couldn't load the schedule (${escapeHtml(err.message)}). Check your connection and reload.</li>`;
+      scheduleEl.innerHTML = `<li class="empty-state">Couldn't load the schedule (${B.escapeHtml(err.message)}). Check your connection and reload.</li>`;
     });
 })();

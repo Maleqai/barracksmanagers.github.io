@@ -3,10 +3,15 @@
    client-side keyword search over it. No search library; the
    corpus is small enough that a plain tokenized AND-match over a
    flattened index is fast and dependency-free.
+   Relies on window.Barracks (assets/js/core.js).
    ============================================================ */
 
 (function () {
   "use strict";
+
+  const B = window.Barracks;
+  const el = B.el;
+  const escapeHtml = B.escapeHtml;
 
   const searchInput = document.getElementById("sopSearch");
   const searchHint = document.getElementById("sopSearchHint");
@@ -21,13 +26,6 @@
   // at the specific line that matched, not just the whole section.
   let searchIndex = [];
 
-  function escapeHtml(s) {
-    return String(s)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
-  }
-
   function headingTag(depth) {
     return "h" + Math.min(depth + 2, 6); // top-level sections render as h3
   }
@@ -36,11 +34,10 @@
   // and pushes searchable chunks (heading/text/each item) into the index
   // with a breadcrumb trail so results can show "Standards > Fire Safety".
   function renderNode(node, depth, breadcrumb) {
-    const wrap = document.createElement("section");
-    wrap.className = "sop-node";
+    const wrap = el("section", "sop-node");
     wrap.id = node.id;
 
-    const h = document.createElement(headingTag(depth));
+    const h = el(headingTag(depth));
     h.className = "sop-heading";
     h.textContent = node.heading;
     wrap.appendChild(h);
@@ -48,18 +45,15 @@
     const trail = breadcrumb ? `${breadcrumb} > ${node.heading}` : node.heading;
 
     if (node.text) {
-      const p = document.createElement("p");
-      p.textContent = node.text;
+      const p = el("p", null, node.text);
       wrap.appendChild(p);
       searchIndex.push({ anchor: node.id, breadcrumb: trail, text: node.text });
     }
 
     if (node.items && node.items.length) {
-      const ul = document.createElement("ul");
-      ul.className = "sop-item-list";
+      const ul = el("ul", "sop-item-list");
       node.items.forEach((item) => {
-        const li = document.createElement("li");
-        li.textContent = item;
+        const li = el("li", null, item);
         ul.appendChild(li);
         searchIndex.push({ anchor: node.id, breadcrumb: trail, text: item });
       });
@@ -79,13 +73,10 @@
   // as a short list of section names instead of the whole SOP at once.
   // The section keeps its id so search results can still jump to it.
   function fold(title, contentEl) {
-    const details = document.createElement("details");
-    details.className = "fold";
-    const summary = document.createElement("summary");
-    summary.textContent = title;
+    const details = el("details", "fold");
+    const summary = el("summary", null, title);
     details.appendChild(summary);
-    const body = document.createElement("div");
-    body.className = "fold-body";
+    const body = el("div", "fold-body");
     body.appendChild(contentEl);
     details.appendChild(body);
     return details;
@@ -103,48 +94,40 @@
   function renderBuildings(buildings) {
     if (!buildings || !buildings.list || !buildings.list.length) return null;
 
-    const wrap = document.createElement("section");
-    wrap.className = "sop-node";
+    const wrap = el("section", "sop-node");
     wrap.id = "sop-buildings";
 
-    const h = document.createElement("h3");
-    h.className = "sop-heading";
+    const h = el("h3", "sop-heading");
     h.textContent = "Annex B/D: Barracks buildings by unit";
     wrap.appendChild(h);
 
     if (buildings.note) {
-      const p = document.createElement("p");
-      p.textContent = buildings.note;
+      const p = el("p", null, buildings.note);
       wrap.appendChild(p);
     }
 
     if (buildings.areaMapImage) {
-      const fig = document.createElement("figure");
-      fig.className = "sop-annex-figure";
-      const img = document.createElement("img");
+      const fig = el("figure", "sop-annex-figure");
+      const img = el("img");
       img.src = buildings.areaMapImage;
       img.alt = "Annex D — CPB Barracks Area of Responsibility map";
       img.loading = "lazy";
       fig.appendChild(img);
-      const cap = document.createElement("figcaption");
-      cap.textContent = "Annex D — CPB Barracks Area of Responsibility";
+      const cap = el("figcaption", null, "Annex D — CPB Barracks Area of Responsibility");
       fig.appendChild(cap);
       wrap.appendChild(fig);
     }
 
-    const grid = document.createElement("div");
-    grid.className = "sop-building-grid";
+    const grid = el("div", "sop-building-grid");
     buildings.list.forEach((b) => {
-      const card = document.createElement("div");
-      card.className = "sop-building-card";
+      const card = el("div", "sop-building-card");
 
-      const label = document.createElement("div");
-      label.className = "sop-building-label";
+      const label = el("div", "sop-building-label");
       label.innerHTML = `<strong>Bldg ${escapeHtml(b.building)}</strong> — ${escapeHtml(b.unit)}`;
       card.appendChild(label);
 
       if (b.placardImage) {
-        const img = document.createElement("img");
+        const img = el("img");
         img.src = b.placardImage;
         img.alt = `Annex B name placard — Building ${b.building}, ${b.unit}`;
         img.loading = "lazy";
@@ -205,7 +188,7 @@
       .map(
         (m) => `
         <li class="sop-result">
-          <a href="#${m.anchor}" class="sop-result-link" data-anchor="${m.anchor}">
+          <a href="#${escapeHtml(m.anchor)}" class="sop-result-link" data-anchor="${escapeHtml(m.anchor)}">
             <span class="sop-result-breadcrumb">${escapeHtml(m.breadcrumb)}</span>
             <span class="sop-result-text">${highlight(m.text, tokens)}</span>
           </a>
@@ -239,8 +222,7 @@
     searchInput.scrollIntoView({ block: "start" });
   });
 
-  fetch("sop.json")
-    .then((r) => r.json())
+  B.fetchJson("sop.json")
     .then((data) => {
       sourceDocEl.textContent = data.sourceDoc || "";
 
@@ -248,18 +230,14 @@
       searchIndex = [];
 
       if (data.references && data.references.length) {
-        const refWrap = document.createElement("section");
-        refWrap.className = "sop-node";
+        const refWrap = el("section", "sop-node");
         refWrap.id = "sop-references";
-        const h = document.createElement("h3");
-        h.className = "sop-heading";
+        const h = el("h3", "sop-heading");
         h.textContent = "1. References";
         refWrap.appendChild(h);
-        const ul = document.createElement("ul");
-        ul.className = "sop-item-list";
+        const ul = el("ul", "sop-item-list");
         data.references.forEach((ref) => {
-          const li = document.createElement("li");
-          li.textContent = ref;
+          const li = el("li", null, ref);
           ul.appendChild(li);
           searchIndex.push({ anchor: "sop-references", breadcrumb: "References", text: ref });
         });

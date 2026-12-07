@@ -9,89 +9,47 @@
    3. Next area beautification, and whether your room is in it.
    4. Next event, then every tool from modules.json.
 
-   Relies on window.RosterLogic, window.BeautificationLogic and
-   window.MyRoom.
+   Relies on window.Barracks (core.js), window.RosterLogic,
+   window.BeautificationLogic and window.MyRoom.
    ============================================================ */
 
 (function () {
   "use strict";
 
+  const B = window.Barracks;
   const RL = window.RosterLogic;
-  const DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const MONTH = ["January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"];
+  const escapeHtml = B.escapeHtml;
 
   // The barracks' timezone, from modules/roster/rooms.json. Until that
-  // loads (or if it's unset), RosterLogic.todayStr falls back to the
+  // loads (or if it's unset), Barracks.today falls back to the
   // viewer's local date -- never the UTC date, which rolls over at
   // 7-8 PM Eastern.
   let barracksTimeZone = "";
   let roster = null; // { rooms, schedule, tasks, completions, unavailability, indexes }
 
   function todayStr() {
-    return RL.todayStr(barracksTimeZone);
-  }
-
-  function escapeHtml(s) {
-    const div = document.createElement("div");
-    div.textContent = s == null ? "" : String(s);
-    return div.innerHTML.replace(/"/g, "&quot;");
-  }
-
-  // "2026-12-08" -> "Tuesday, Dec 8"
-  function formatDay(dateStr) {
-    const d = RL.parseDateStr(dateStr);
-    return `${DOW[d.getUTCDay()]}, ${MON[d.getUTCMonth()]} ${d.getUTCDate()}`;
-  }
-
-  // "2026-12-08" -> "Tue, Dec 8"
-  function formatShortDate(dateStr) {
-    const d = RL.parseDateStr(dateStr);
-    return `${DOW[d.getUTCDay()].slice(0, 3)}, ${MON[d.getUTCMonth()]} ${d.getUTCDate()}`;
-  }
-
-  function daysBetween(fromStr, toStr) {
-    return Math.round((RL.parseDateStr(toStr) - RL.parseDateStr(fromStr)) / 86400000);
+    return B.today(barracksTimeZone);
   }
 
   function relativeDay(today, dateStr) {
-    const n = daysBetween(today, dateStr);
+    const n = B.daysBetween(today, dateStr);
     if (n === 0) return "Today";
     if (n === 1) return "Tomorrow";
     return `In ${n} days`;
   }
 
-  function formatTime(isoTimestamp) {
-    // See modules/roster/roster.js for why no timezone conversion happens here.
-    const d = new Date(isoTimestamp);
-    if (isNaN(d.getTime())) return isoTimestamp;
-    return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  }
-
   function floorOf(room) {
-    const floor = roster.rooms.floors.find((f) => f.rooms.indexOf(room) !== -1);
-    return floor ? floor.name : null;
-  }
-
-  function addDays(dateStr, n) {
-    const d = RL.parseDateStr(dateStr);
-    d.setUTCDate(d.getUTCDate() + n);
-    return RL.toDateStr(d);
+    return RL.floorOf(roster.rooms, room);
   }
 
   // ------------------------------------------------------------ your duty
 
   function nextDutyDate(room, today) {
-    return Object.keys(roster.schedule.days || {})
-      .filter((dateStr) => dateStr >= today)
-      .sort()
-      .find((dateStr) => Object.values(roster.schedule.days[dateStr]).indexOf(room) !== -1);
+    return RL.dutyDays(roster.schedule, room).find((dateStr) => dateStr >= today);
   }
 
   function tasksFor(dateStr) {
-    const dow = DOW[RL.parseDateStr(dateStr).getUTCDay()];
-    return ((roster.tasks && roster.tasks.tasks) || {})[dow] || [];
+    return ((roster.tasks && roster.tasks.tasks) || {})[B.dayName(dateStr)] || [];
   }
 
   function renderPicker(hero, message) {
@@ -164,9 +122,9 @@
 
       let action = "";
       if (away) {
-        action = `<p class="duty-hero-status is-away">You reported leave or TDY through ${escapeHtml(formatDay(away.endDate))}.</p>`;
+        action = `<p class="duty-hero-status is-away">You reported leave or TDY through ${escapeHtml(B.formatDate(away.endDate, "weekday"))}.</p>`;
       } else if (done) {
-        action = `<p class="duty-hero-status is-done">Done at ${escapeHtml(formatTime(done.timestamp))}. Thanks.</p>`;
+        action = `<p class="duty-hero-status is-done">Done at ${escapeHtml(B.formatTimestamp(done.timestamp))}. Thanks.</p>`;
       } else if (isToday) {
         const href = RL.buildReportUrl(roster.completions, floor, dutyDate);
         if (href) {
@@ -180,8 +138,8 @@
 
       body = `
         <p class="duty-hero-kicker">${isToday ? "You're on cleaning duty" : "Your next cleaning duty"}</p>
-        <h2 class="duty-hero-title placard">${isToday ? "Today" : escapeHtml(formatDay(dutyDate))}</h2>
-        <p class="duty-hero-text">${isToday ? escapeHtml(formatDay(dutyDate)) : escapeHtml(relativeDay(today, dutyDate))}. Here's what to clean:</p>
+        <h2 class="duty-hero-title placard">${isToday ? "Today" : escapeHtml(B.formatDate(dutyDate, "weekday"))}</h2>
+        <p class="duty-hero-text">${isToday ? escapeHtml(B.formatDate(dutyDate, "weekday")) : escapeHtml(relativeDay(today, dutyDate))}. Here's what to clean:</p>
         ${taskList}
         ${action}
         ${leave}`;
@@ -195,7 +153,7 @@
     const missedHtml = missed
       .map((m) => {
         const href = RL.buildReportUrl(roster.completions, m.floor, m.date);
-        return `<li>Missed ${escapeHtml(formatShortDate(m.date))}${href
+        return `<li>Missed ${escapeHtml(B.formatDate(m.date, "weekdayShort"))}${href
           ? ` <a class="mark-done-btn" href="${escapeHtml(href)}" target="_blank" rel="noopener">Report made up</a>`
           : ""}</li>`;
       })
@@ -230,7 +188,7 @@
     let day = today;
     let assigned = [];
     for (let i = 0; i < 7; i++) {
-      const candidate = addDays(today, i);
+      const candidate = B.addDays(today, i);
       assigned = RL.getAssignmentsForDate(candidate, roster.rooms, roster.schedule).filter((a) => a.room);
       if (assigned.length) {
         day = candidate;
@@ -245,7 +203,7 @@
     }
 
     const isToday = day === today;
-    title.textContent = isToday ? "On duty today" : `On duty ${formatDay(day)}`;
+    title.textContent = isToday ? "On duty today" : `On duty ${B.formatDate(day, "weekday")}`;
     list.innerHTML = assigned
       .map((a) => {
         const you = a.room === mine ? " is-you" : "";
@@ -253,12 +211,12 @@
           `<span class="duty-floor">${escapeHtml(a.floor)}${you ? ", you" : ""}</span></span>`;
         const away = RL.getUnavailability(roster.unavailabilityIndex, a.room, day);
         if (away) {
-          return `<li>${label}<span class="mini-unavailable">Away through ${escapeHtml(formatShortDate(away.endDate))}</span></li>`;
+          return `<li>${label}<span class="mini-unavailable">Away through ${escapeHtml(B.formatDate(away.endDate, "weekdayShort"))}</span></li>`;
         }
         if (!isToday) return `<li>${label}</li>`;
         const completion = RL.getCompletion(roster.completionsIndex, a.room, day);
         if (completion) {
-          return `<li>${label}<span class="mini-done">&#10003; Done ${escapeHtml(formatTime(completion.timestamp))}</span></li>`;
+          return `<li>${label}<span class="mini-done">&#10003; Done ${escapeHtml(B.formatTimestamp(completion.timestamp))}</span></li>`;
         }
         const href = RL.buildReportUrl(roster.completions, a.floor, day);
         const button = href
@@ -270,13 +228,12 @@
   }
 
   function loadRoster() {
-    const json = (path) => fetch(path, { cache: "no-store" }).then((r) => r.json());
     return Promise.all([
-      json("modules/roster/rooms.json"),
-      json("modules/roster/schedule.json"),
-      json("modules/roster/tasks.json"),
-      json("modules/roster/completions.json"),
-      json("modules/roster/unavailability.json"),
+      B.fetchJson("modules/roster/rooms.json"),
+      B.fetchJson("modules/roster/schedule.json"),
+      B.fetchJson("modules/roster/tasks.json"),
+      B.fetchJson("modules/roster/completions.json"),
+      B.fetchJson("modules/roster/unavailability.json"),
     ]).then(([rooms, schedule, tasks, completions, unavailability]) => {
       barracksTimeZone = rooms.timezone || "";
       roster = {
@@ -297,15 +254,15 @@
     const roomsEl = document.getElementById("beautRooms");
     const load = drawsData
       ? Promise.resolve(drawsData)
-      : fetch("modules/beautification/draws.json", { cache: "no-store" }).then((r) => r.json());
+      : B.fetchJson("modules/beautification/draws.json");
     load
       .then((draws) => {
         drawsData = draws;
         const next = window.BeautificationLogic.getSchedule(draws, todayStr(), 1)[0];
         if (!next) throw new Error("no upcoming draws");
         const mine = window.MyRoom.get();
-        const time = draws.startTime ? ` at ${window.BeautificationLogic.formatTime(draws.startTime)}` : "";
-        valueEl.textContent = `${formatDay(next.date)}${time}`;
+        const time = draws.startTime ? ` at ${B.formatClock(draws.startTime)}` : "";
+        valueEl.textContent = `${B.formatDate(next.date, "weekday")}${time}`;
         roomsEl.innerHTML = next.rooms
           .slice()
           .sort()
@@ -325,8 +282,7 @@
   }
 
   function renderNextEvent() {
-    fetch("modules/calendar/events.json", { cache: "no-store" })
-      .then((r) => r.json())
+    B.fetchJson("modules/calendar/events.json")
       .then((events) => {
         const today = todayStr();
         const upcoming = events
@@ -336,7 +292,7 @@
         const subEl = document.getElementById("nextEventSub");
         if (upcoming.length > 0) {
           titleEl.textContent = upcoming[0].title;
-          subEl.textContent = formatDay(upcoming[0].date);
+          subEl.textContent = B.formatDate(upcoming[0].date, "weekday");
         } else {
           titleEl.textContent = "Nothing scheduled";
           subEl.textContent = "";
@@ -361,13 +317,10 @@
   }
 
   function renderDateLine() {
-    const d = RL.parseDateStr(todayStr());
-    document.getElementById("todayDate").textContent =
-      `${DOW[d.getUTCDay()]}, ${MONTH[d.getUTCMonth()]} ${d.getUTCDate()}`;
+    document.getElementById("todayDate").textContent = B.formatDate(todayStr(), "weekdayLong");
   }
 
-  fetch("modules.json")
-    .then((r) => r.json())
+  B.fetchJson("modules.json")
     .then(renderModuleGrid)
     .catch(() => {
       document.getElementById("moduleGrid").innerHTML = "";

@@ -2,7 +2,8 @@
    My Room — one resident's view: today's status, missed duties
    they can still make up, their next cleaning days (with that
    day's checklist), beautification picks, and leave/TDY.
-   Relies on window.RosterLogic and window.BeautificationLogic.
+   Relies on window.Barracks (core.js), window.RosterLogic,
+   window.BeautificationLogic and window.MyRoom.
 
    The room number is remembered in localStorage on this device
    only. ?room=212 in the URL opens straight to that room (handy
@@ -12,13 +13,13 @@
 (function () {
   "use strict";
 
-  const STORAGE_KEY = window.MyRoom ? window.MyRoom.KEY : "barracks.myRoom";
   const NEXT_DUTY_COUNT = 3;
   const UPCOMING_DRAWS = 6;
-  const DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+  const B = window.Barracks;
   const RL = window.RosterLogic;
+  const BL = window.BeautificationLogic;
+  const el = B.el;
   const form = document.getElementById("roomForm");
   const input = document.getElementById("roomInput");
   const roomError = document.getElementById("roomError");
@@ -28,30 +29,12 @@
 
   // ---------------------------------------------------------------- helpers
 
-  function el(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text != null) node.textContent = text;
-    return node;
-  }
-
   function formatDay(dateStr) {
-    const d = RL.parseDateStr(dateStr);
-    return `${DOW[d.getUTCDay()]}, ${MON[d.getUTCMonth()]} ${d.getUTCDate()}`;
-  }
-
-  function formatTime(isoTimestamp) {
-    const d = new Date(isoTimestamp);
-    if (isNaN(d.getTime())) return isoTimestamp;
-    return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    return B.formatDate(dateStr, "weekday");
   }
 
   function link(href, label, className) {
-    const a = el("a", className || "mark-done-btn", label);
-    a.href = href;
-    a.target = "_blank";
-    a.rel = "noopener";
-    return a;
+    return B.externalLink(href, label, className || "mark-done-btn");
   }
 
   function row(className, boldText, restText, action) {
@@ -65,17 +48,6 @@
     return li;
   }
 
-  function floorOf(room) {
-    const floor = data.rooms.floors.find((f) => f.rooms.indexOf(room) !== -1);
-    return floor ? floor.name : null;
-  }
-
-  // Every scheduled duty day for this room, in date order.
-  function dutyDays(room) {
-    return Object.keys(data.schedule.days || {})
-      .filter((dateStr) => Object.values(data.schedule.days[dateStr]).indexOf(room) !== -1)
-      .sort();
-  }
 
   // --------------------------------------------------------------- sections
 
@@ -93,7 +65,7 @@
     } else {
       const done = RL.getCompletion(data.completionsIndex, room, today);
       if (done) {
-        list.appendChild(row("today-status-row is-done", "Today:", `✓ duty done at ${formatTime(done.timestamp)}.`));
+        list.appendChild(row("today-status-row is-done", "Today:", `✓ duty done at ${B.formatTimestamp(done.timestamp)}.`));
       } else {
         const href = RL.buildReportUrl(data.completions, floor, today);
         list.appendChild(row("today-status-row is-pending", "Today:", `you're on duty for ${floor}.`,
@@ -120,7 +92,7 @@
   function renderNextDuties(room, today) {
     const list = document.getElementById("nextDuties");
     list.innerHTML = "";
-    const upcoming = dutyDays(room).filter((d) => d > today).slice(0, NEXT_DUTY_COUNT);
+    const upcoming = RL.dutyDays(data.schedule, room).filter((d) => d > today).slice(0, NEXT_DUTY_COUNT);
     if (upcoming.length === 0) {
       list.appendChild(el("li", "empty-state",
         "No more cleaning days posted yet. The schedule is posted through the end of next month."));
@@ -131,7 +103,7 @@
       li.appendChild(el("strong", null, formatDay(dateStr)));
       const away = RL.getUnavailability(data.unavailabilityIndex, room, dateStr);
       if (away) li.appendChild(el("span", "mini-unavailable", " (you reported leave or TDY)"));
-      const tasks = (data.tasks.tasks || {})[DOW[RL.parseDateStr(dateStr).getUTCDay()]] || [];
+      const tasks = (data.tasks.tasks || {})[B.dayName(dateStr)] || [];
       if (tasks.length) {
         const ul = el("ul", "myroom-task-list");
         tasks.forEach((t) => ul.appendChild(el("li", null, t)));
@@ -143,11 +115,10 @@
 
   function renderBeautification(room, today) {
     const status = document.getElementById("beautStatus");
-    const BL = window.BeautificationLogic;
     const upcoming = BL.getSchedule(data.draws, today, UPCOMING_DRAWS);
     const mine = upcoming.find((d) => d.rooms.indexOf(room) !== -1);
     const last = BL.getPast(data.draws, today, 1000).find((d) => d.rooms.indexOf(room) !== -1);
-    const time = data.draws.startTime ? ` at ${BL.formatTime(data.draws.startTime)}` : "";
+    const time = data.draws.startTime ? ` at ${B.formatClock(data.draws.startTime)}` : "";
 
     let text = mine
       ? `You're picked for ${formatDay(mine.date)}${time}.`
@@ -182,7 +153,7 @@
 
   function showRoom(rawRoom) {
     const room = (rawRoom || "").trim();
-    const floor = floorOf(room);
+    const floor = RL.floorOf(data.rooms, room);
     if (!floor) {
       roomError.textContent = room ? `Room ${room} isn't on the roster. Check the number and try again.` : "";
       roomError.hidden = !room;
@@ -191,16 +162,12 @@
     }
     roomError.hidden = true;
     input.value = room;
-    try {
-      localStorage.setItem(STORAGE_KEY, room);
-    } catch (e) {
-      // Private browsing etc. -- the page still works, it just won't remember.
-    }
+    window.MyRoom.set(room);
     const url = new URL(window.location.href);
     url.searchParams.set("room", room);
     window.history.replaceState(null, "", url);
 
-    const today = RL.todayStr(data.rooms.timezone);
+    const today = B.today(data.rooms.timezone);
     document.getElementById("roomTitle").textContent = `Room ${room}, ${floor}`;
     renderToday(room, floor, today);
     renderMissed(room, today);
@@ -215,15 +182,13 @@
     showRoom(input.value);
   });
 
-  const json = (path) => fetch(path, { cache: "no-store" }).then((r) => r.json());
-
   Promise.all([
-    json("../roster/rooms.json"),
-    json("../roster/schedule.json"),
-    json("../roster/tasks.json"),
-    json("../roster/completions.json"),
-    json("../roster/unavailability.json"),
-    json("../beautification/draws.json"),
+    B.fetchJson("../roster/rooms.json"),
+    B.fetchJson("../roster/schedule.json"),
+    B.fetchJson("../roster/tasks.json"),
+    B.fetchJson("../roster/completions.json"),
+    B.fetchJson("../roster/unavailability.json"),
+    B.fetchJson("../beautification/draws.json"),
   ])
     .then(([rooms, schedule, tasks, completions, unavailability, draws]) => {
       data = {
@@ -233,17 +198,12 @@
       };
       const options = document.getElementById("roomOptions");
       rooms.floors.forEach((f) => f.rooms.forEach((r) => {
-        const opt = document.createElement("option");
+        const opt = el("option");
         opt.value = r;
         options.appendChild(opt);
       }));
 
-      let saved = "";
-      try {
-        saved = localStorage.getItem(STORAGE_KEY) || "";
-      } catch (e) {
-        saved = "";
-      }
+      const saved = window.MyRoom.get();
       const fromUrl = new URL(window.location.href).searchParams.get("room");
       if (fromUrl || saved) showRoom(fromUrl || saved);
     })

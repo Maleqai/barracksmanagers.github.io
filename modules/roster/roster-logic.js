@@ -10,57 +10,16 @@
    per floor. Weekends have no assignment on any floor. The
    actual day-by-day rooms are generated into schedule.json by
    scripts/build_schedules.py; this file only reads it.
+
+   Pure functions only: every function takes the parsed data files
+   as arguments and touches no DOM, so tests/js can run them in
+   Node. Needs assets/js/core.js (window.Barracks) loaded first.
    ============================================================ */
 
 (function (global) {
   "use strict";
 
-  function parseDateStr(s) {
-    // "YYYY-MM-DD" -> UTC midnight Date, so day-of-week math is
-    // unaffected by the viewer's local timezone.
-    const [y, m, d] = s.split("-").map(Number);
-    return new Date(Date.UTC(y, m - 1, d));
-  }
-
-  function toDateStr(date) {
-    const y = date.getUTCFullYear();
-    const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-    const d = String(date.getUTCDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
-
-  // Today's date as "YYYY-MM-DD" in the barracks' timezone (an IANA
-  // name like "America/New_York", from rooms.json's "timezone"). Using
-  // the UTC date here made the roster flip to tomorrow at 7-8 PM
-  // Eastern, so always go through this instead of getUTC*() on
-  // new Date(). Falls back to the viewer's own local date if no
-  // timezone is configured or the browser doesn't recognize it.
-  function todayStr(timeZone, now) {
-    const date = now || new Date();
-    if (timeZone) {
-      try {
-        const parts = new Intl.DateTimeFormat("en-US", {
-          timeZone,
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-        }).formatToParts(date);
-        const get = (type) => parts.find((p) => p.type === type).value;
-        return `${get("year")}-${get("month")}-${get("day")}`;
-      } catch (e) {
-        // Unknown timezone -- fall through to the viewer's local date.
-      }
-    }
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
-
-  function isWeekday(date) {
-    const dow = date.getUTCDay(); // 0 = Sun ... 6 = Sat
-    return dow >= 1 && dow <= 5;
-  }
+  const B = global.Barracks;
 
   // Returns an array, one entry per floor (in rooms.json order):
   // { floor, room } -- room is null on weekends, before the rotation
@@ -77,6 +36,21 @@
   // generated through the end of next month).
   function isBeyondSchedule(dateStr, scheduleData) {
     return !!(scheduleData && scheduleData.generatedThrough && dateStr > scheduleData.generatedThrough);
+  }
+
+  // The floor name a room is on ("Floor 1"), or null if the room isn't
+  // on the roster. Use it to validate a room number someone typed.
+  function floorOf(roomsData, room) {
+    const floor = roomsData.floors.find((f) => f.rooms.indexOf(room) !== -1);
+    return floor ? floor.name : null;
+  }
+
+  // Every scheduled duty day for this room, oldest first.
+  function dutyDays(scheduleData, room) {
+    const days = (scheduleData && scheduleData.days) || {};
+    return Object.keys(days)
+      .filter((dateStr) => Object.values(days[dateStr]).indexOf(room) !== -1)
+      .sort();
   }
 
   // Convenience: just this one floor's assignment for a date.
@@ -140,7 +114,12 @@
     const formUrl = (completionsData && completionsData.formUrl) || "";
     const prefill = (completionsData && completionsData.prefill) || {};
     if (!formUrl || !prefill.floorEntryId) return formUrl;
-    const url = new URL(formUrl);
+    let url;
+    try {
+      url = new URL(formUrl);
+    } catch (e) {
+      return formUrl; // Not a full URL; let the plain link fail visibly instead of the whole page.
+    }
     url.search = "";
     url.searchParams.set("usp", "pp_url");
     url.searchParams.set(prefill.floorEntryId, floorName);
@@ -157,13 +136,13 @@
   function getMissedDuties(roomsData, scheduleData, completionsData, completionsIndex, unavailabilityIndex, today) {
     const configured = completionsData && completionsData.makeUpBusinessDays;
     const businessDays = typeof configured === "number" ? configured : 2;
-    const cursor = parseDateStr(today);
+    const cursor = B.parseDate(today);
     const dates = [];
-    let passed = isWeekday(cursor) ? 1 : 0; // business days after the candidate, through today
+    let passed = B.isWeekday(cursor) ? 1 : 0; // business days after the candidate, through today
     while (passed <= businessDays) {
       cursor.setUTCDate(cursor.getUTCDate() - 1);
-      if (!isWeekday(cursor)) continue;
-      dates.unshift(toDateStr(cursor));
+      if (!B.isWeekday(cursor)) continue;
+      dates.unshift(B.toDateStr(cursor));
       passed++;
     }
     const missed = [];
@@ -179,19 +158,17 @@
   }
 
   global.RosterLogic = {
-    buildReportUrl,
-    getMissedDuties,
-    parseDateStr,
-    toDateStr,
-    todayStr,
-    isWeekday,
     getAssignmentsForDate,
     getAssignmentForFloor,
     isBeyondSchedule,
+    floorOf,
+    dutyDays,
     buildCompletionsIndex,
     getCompletion,
     buildUnavailabilityIndex,
     getUnavailability,
     getUpcomingUnavailability,
+    buildReportUrl,
+    getMissedDuties,
   };
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);

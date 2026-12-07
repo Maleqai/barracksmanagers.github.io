@@ -8,12 +8,14 @@
 (function () {
   "use strict";
 
+  // The barracks' timezone, from modules/roster/rooms.json. Until that
+  // loads (or if it's unset), RosterLogic.todayStr falls back to the
+  // viewer's local date -- never the UTC date, which rolls over at
+  // 7-8 PM Eastern.
+  let barracksTimeZone = "";
+
   function todayStr() {
-    const now = new Date();
-    const y = now.getUTCFullYear();
-    const m = String(now.getUTCMonth() + 1).padStart(2, "0");
-    const d = String(now.getUTCDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
+    return window.RosterLogic.todayStr(barracksTimeZone);
   }
 
   function renderModuleGrid(modules) {
@@ -48,6 +50,7 @@
       fetch("modules/roster/unavailability.json", { cache: "no-store" }).then((r) => r.json()),
     ])
       .then(([rooms, completionsData, unavailabilityData]) => {
+        barracksTimeZone = rooms.timezone || "";
         const list = document.getElementById("todayDuty");
         const today = todayStr();
         const assignments = window.RosterLogic

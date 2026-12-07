@@ -29,6 +29,34 @@
     return `${y}-${m}-${d}`;
   }
 
+  // Today's date as "YYYY-MM-DD" in the barracks' timezone (an IANA
+  // name like "America/New_York", from rooms.json's "timezone"). Using
+  // the UTC date here made the roster flip to tomorrow at 7-8 PM
+  // Eastern, so always go through this instead of getUTC*() on
+  // new Date(). Falls back to the viewer's own local date if no
+  // timezone is configured or the browser doesn't recognize it.
+  function todayStr(timeZone, now) {
+    const date = now || new Date();
+    if (timeZone) {
+      try {
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).formatToParts(date);
+        const get = (type) => parts.find((p) => p.type === type).value;
+        return `${get("year")}-${get("month")}-${get("day")}`;
+      } catch (e) {
+        // Unknown timezone -- fall through to the viewer's local date.
+      }
+    }
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
   function isWeekday(date) {
     const dow = date.getUTCDay(); // 0 = Sun ... 6 = Sat
     return dow >= 1 && dow <= 5;
@@ -121,6 +149,7 @@
   global.RosterLogic = {
     parseDateStr,
     toDateStr,
+    todayStr,
     isWeekday,
     getAssignmentsForDate,
     getAssignmentForFloor,

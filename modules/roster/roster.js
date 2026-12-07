@@ -19,9 +19,8 @@
   let completionsIndex = new Map();
   let unavailabilityData = null;
   let unavailabilityIndex = new Map();
-  const now = new Date();
-  let viewYear = now.getUTCFullYear();
-  let viewMonth = now.getUTCMonth(); // 0-indexed
+  let viewYear = null;
+  let viewMonth = null; // 0-indexed
 
   const grid = document.getElementById("calendarGrid");
   const monthLabel = document.getElementById("monthLabel");
@@ -33,10 +32,16 @@
   const unavailableList = document.getElementById("unavailableList");
   const reportUnavailableWrap = document.getElementById("reportUnavailableWrap");
 
+  // Recomputed on every call (not cached at page load) so a page left
+  // open overnight still knows what day it is.
   function todayStr() {
-    return window.RosterLogic.toDateStr(
-      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-    );
+    return window.RosterLogic.todayStr(roomsData && roomsData.timezone);
+  }
+
+  function jumpToToday() {
+    const today = window.RosterLogic.parseDateStr(todayStr());
+    viewYear = today.getUTCFullYear();
+    viewMonth = today.getUTCMonth();
   }
 
   // "Floor 1" -> "1F". Falls back to the first letter of the name
@@ -309,8 +314,7 @@
   });
 
   document.getElementById("todayBtn").addEventListener("click", () => {
-    viewYear = now.getUTCFullYear();
-    viewMonth = now.getUTCMonth();
+    jumpToToday();
     renderCalendar();
   });
 
@@ -323,6 +327,7 @@
   ])
     .then(([rooms, tasks, notes, completions, unavailability]) => {
       roomsData = rooms;
+      jumpToToday();
       tasksData = tasks;
       notesData = notes;
       completionsIndex = window.RosterLogic.buildCompletionsIndex(completions);

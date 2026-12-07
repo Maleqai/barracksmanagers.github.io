@@ -104,6 +104,14 @@ def parse_timestamp(raw):
     return None
 
 
+def split_floor_answer(raw):
+    """One response can confirm several floors: if the Form question is a
+    checkbox question, Google writes every ticked option into one cell,
+    joined by ", " (e.g. "Floor 1, Floor 2, Floor 3"). Treat that as one
+    completion per floor instead of rejecting the whole row."""
+    return [part.strip() for part in (raw or "").split(",") if part.strip()]
+
+
 def fetch_csv(url):
     try:
         with urllib.request.urlopen(url, timeout=30) as resp:
@@ -135,7 +143,7 @@ def build_completions(rows, rooms_data):
     skipped = 0
 
     for i, row in enumerate(rows, start=2):
-        floor = (row.get(FLOOR_QUESTION_HEADER) or "").strip()
+        floors = split_floor_answer(row.get(FLOOR_QUESTION_HEADER))
         ts_raw = row.get(TIMESTAMP_HEADER) or ""
         note = (row.get("Notes") or row.get("Notes (optional)") or "").strip()
 
@@ -144,32 +152,34 @@ def build_completions(rows, rooms_data):
             print(f"WARNING: row {i}: couldn't parse timestamp '{ts_raw}', skipping.", file=sys.stderr)
             skipped += 1
             continue
-        if floor not in valid_floors:
-            print(f"WARNING: row {i}: '{floor}' isn't a known floor, skipping.", file=sys.stderr)
-            skipped += 1
-            continue
 
         submission_date = ts.date()
-        room = assigned_room_for(floor, submission_date, rooms_data)
-        if room is None:
-            print(
-                f"WARNING: row {i}: {floor} had no duty assigned on {submission_date} "
-                "(weekend or before rotation start), skipping.",
-                file=sys.stderr,
-            )
-            skipped += 1
-            continue
+        for floor in floors:
+            if floor not in valid_floors:
+                print(f"WARNING: row {i}: '{floor}' isn't a known floor, skipping it.", file=sys.stderr)
+                skipped += 1
+                continue
 
-        key = (room, submission_date.isoformat())
-        existing = latest.get(key)
-        if existing is None or ts.isoformat() > existing["timestamp"]:
-            latest[key] = {
-                "room": room,
-                "floor": floor,
-                "date": submission_date.isoformat(),
-                "timestamp": ts.isoformat(),
-                "note": note,
-            }
+            room = assigned_room_for(floor, submission_date, rooms_data)
+            if room is None:
+                print(
+                    f"WARNING: row {i}: {floor} had no duty assigned on {submission_date} "
+                    "(weekend or before rotation start), skipping it.",
+                    file=sys.stderr,
+                )
+                skipped += 1
+                continue
+
+            key = (room, submission_date.isoformat())
+            existing = latest.get(key)
+            if existing is None or ts.isoformat() > existing["timestamp"]:
+                latest[key] = {
+                    "room": room,
+                    "floor": floor,
+                    "date": submission_date.isoformat(),
+                    "timestamp": ts.isoformat(),
+                    "note": note,
+                }
 
     print(f"Parsed {len(rows)} response rows, {skipped} skipped, {len(latest)} unique room/date completions.")
 
@@ -177,6 +187,23 @@ def build_completions(rows, rooms_data):
     completions = [c for c in latest.values() if parse_date_str(c["date"]).toordinal() >= cutoff]
     completions.sort(key=lambda c: (c["date"], c["room"]))
     return completions
+
+
+def completions_unchanged(path, output):
+    """True if the published file already has these exact completions and
+    form link. "generatedAt" changes on every run, so without this check
+    the hourly workflow would commit (and redeploy the site) every hour
+    even when nobody had submitted anything."""
+    if not path.exists():
+        return False
+    try:
+        current = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return False
+    return (
+        current.get("completions") == output["completions"]
+        and current.get("formUrl") == output["formUrl"]
+    )
 
 
 def write_json(path, data):
@@ -217,7 +244,11 @@ def main():
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
 
-    write_json(ROOT / "modules" / "roster" / "completions.json", output)
+    out_path = ROOT / "modules" / "roster" / "completions.json"
+    if completions_unchanged(out_path, output):
+        print("No new completions -- leaving modules/roster/completions.json as is.")
+        return
+    write_json(out_path, output)
 
 
 if __name__ == "__main__":

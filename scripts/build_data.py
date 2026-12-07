@@ -20,6 +20,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -81,6 +82,16 @@ def build_roster():
             "data/roster-config.json: 'rotationStart' must be a YYYY-MM-DD date."
         )
 
+    timezone_name = (config.get("timezone") or "").strip()
+    if timezone_name:
+        try:
+            ZoneInfo(timezone_name)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise DataError(
+                f"data/roster-config.json: 'timezone' value '{timezone_name}' isn't a "
+                "recognized IANA timezone (e.g. 'America/New_York')."
+            )
+
     floors_order, floors_map = _read_roster_rooms()
 
     rooms_json = {
@@ -91,6 +102,7 @@ def build_roster():
             "CSV/config instead."
         ),
         "rotationStart": rotation_start,
+        "timezone": timezone_name,
         "floors": [
             {"name": floor, "rooms": floors_map[floor]} for floor in floors_order
         ],

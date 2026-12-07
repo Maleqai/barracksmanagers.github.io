@@ -112,6 +112,10 @@ def parse_timestamp(raw):
 
 def parse_date_cell(raw):
     raw = (raw or "").strip()
+    # A Date question with "Include time" turned on gives "12/4/2026 10:00:00"
+    # (or "12/4/2026 10:00 AM"): only the date part matters here.
+    if " " in raw:
+        raw = raw.split(" ", 1)[0]
     for fmt in DATE_FORMATS:
         try:
             return datetime.strptime(raw, fmt).date()
@@ -142,6 +146,18 @@ def prefill_entry_ids(config):
             elif value.lower().startswith("floor"):
                 floor_id = floor_id or key
     return {"floorEntryId": floor_id, "dutyDayEntryId": day_id}
+
+
+def find_duty_day_header(headers):
+    """The duty day column: the exact wording if present, otherwise any
+    column that mentions "duty day" (ignoring case), so small wording
+    differences in the form don't silently turn make-ups off."""
+    if DUTY_DAY_HEADER in headers:
+        return DUTY_DAY_HEADER
+    for h in headers:
+        if "duty day" in (h or "").lower():
+            return h
+    return None
 
 
 def split_floor_answer(raw):
@@ -178,6 +194,15 @@ def build_completions(rows, rooms_data, schedule, make_up_window_days=DEFAULT_MA
             "update FLOOR_QUESTION_HEADER in this script to match your form."
         )
 
+    duty_header = find_duty_day_header(rows[0].keys())
+    if duty_header:
+        print(f"Duty day column: '{duty_header}'")
+    else:
+        print(
+            f"No duty day column found (expected '{DUTY_DAY_HEADER}'); every submission "
+            f"counts for the day it was sent. Columns: {sorted(rows[0].keys())}"
+        )
+
     valid_floors = {f["name"] for f in rooms_data["floors"]}
     latest = {}  # (room, date) -> completion dict, keeping the newest timestamp
     skipped = 0
@@ -195,7 +220,7 @@ def build_completions(rows, rooms_data, schedule, make_up_window_days=DEFAULT_MA
 
         submission_date = ts.date()
         duty_date = submission_date
-        duty_raw = (row.get(DUTY_DAY_HEADER) or "").strip()
+        duty_raw = (row.get(duty_header) or "").strip() if duty_header else ""
         if duty_raw:
             duty_date = parse_date_cell(duty_raw)
             if duty_date is None:
@@ -223,7 +248,8 @@ def build_completions(rows, rooms_data, schedule, make_up_window_days=DEFAULT_MA
             if room is None:
                 print(
                     f"WARNING: row {i}: {floor} had no duty assigned on {duty_date} "
-                    "(weekend or before rotation start), skipping it.",
+                    "(weekend or before rotation start), skipping it. "
+                    + (f"Duty day answered: '{duty_raw}'." if duty_raw else "No duty day answered."),
                     file=sys.stderr,
                 )
                 skipped += 1

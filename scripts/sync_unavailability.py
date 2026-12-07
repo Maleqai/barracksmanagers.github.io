@@ -186,6 +186,23 @@ def build_unavailable(rows, rooms_data):
     return entries
 
 
+def unavailability_unchanged(path, output):
+    """True if the published file already has these exact entries and form
+    link. "generatedAt" changes on every run, so without this check the
+    hourly workflow would commit (and redeploy the site) every hour even
+    when nobody had reported anything."""
+    if not path.exists():
+        return False
+    try:
+        current = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return False
+    return (
+        current.get("unavailable") == output["unavailable"]
+        and current.get("formUrl") == output["formUrl"]
+    )
+
+
 def write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
@@ -224,7 +241,11 @@ def main():
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
 
-    write_json(ROOT / "modules" / "roster" / "unavailability.json", output)
+    out_path = ROOT / "modules" / "roster" / "unavailability.json"
+    if unavailability_unchanged(out_path, output):
+        print("No new reports -- leaving modules/roster/unavailability.json as is.")
+        return
+    write_json(out_path, output)
 
 
 if __name__ == "__main__":

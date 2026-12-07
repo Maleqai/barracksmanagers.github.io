@@ -1,0 +1,4 @@
+{
+  "_comment": "Where residents report broken things in their room. armaUrl is the Army Maintenance Application (ArMA) site; residents sign in with their own ArMA account (or use the Digital Garrison app on their phone). The site only links there and shows the building and room to paste into the request; it doesn't file or track work orders. Leave armaUrl empty to hide the button.",
+  "armaUrl": "https://www.armymaintenance.com"
+}

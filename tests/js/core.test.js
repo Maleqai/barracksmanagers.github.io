@@ -56,3 +56,11 @@ test("roomStatusOn finds the vacant/renovation period covering a date", () => {
   assert.equal(B.roomStatusLabel(B.roomStatusOn(registry, "108", "2026-12-05")), "Under renovation until Dec 31");
   assert.equal(B.roomStatusLabel(B.roomStatusOn(registry, "212", "2026-12-10")), "Vacant");
 });
+
+test("work order location and link come from the registry", () => {
+  const registry = { building: { id: "25412", name: "Building 25412" }, workOrders: { armaUrl: "https://www.armymaintenance.com" } };
+  assert.equal(B.workOrderLocation(registry, "106"), "Building 25412, Room 106");
+  assert.equal(B.workOrderLocation(null, "106"), "Room 106");
+  assert.equal(B.workOrderUrl(registry), "https://www.armymaintenance.com");
+  assert.equal(B.workOrderUrl({ workOrders: { armaUrl: "" } }), "");
+});

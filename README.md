@@ -11,7 +11,8 @@ ones can be added over time without touching existing ones — see
   number (remembered on their phone; `?room=212` in the link works too)
   and sees whether they're on duty today, missed duties they can still
   make up, their next cleaning days with that day's checklist, their
-  beautification picks, and their leave/TDY reports.
+  beautification picks, their leave/TDY reports, and a "Something
+  broken?" card that opens ArMA with the building and room ready to copy.
 - **📅 Event Calendar** (`modules/calendar/`) — month-view calendar of
   upcoming inspections, drills, meetings, and other events.
 - **🧹 Cleaning Roster** (`modules/roster/`) — a rotating weekday cleaning

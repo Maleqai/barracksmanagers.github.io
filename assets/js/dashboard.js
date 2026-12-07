@@ -96,11 +96,16 @@
 
     const floor = floorOf(room);
     const dutyDate = nextDutyDate(room, today);
+    const armaUrl = B.workOrderUrl(roster.registry);
+    const reportLink = armaUrl
+      ? `<a href="${escapeHtml(armaUrl)}" target="_blank" rel="noopener">Report a problem</a>`
+      : "";
     const footer = `
       <div class="duty-hero-footer">
         <span>Room <span class="placard">${escapeHtml(room)}</span>, ${escapeHtml(floor)}</span>
         <span class="duty-hero-links">
           <a href="modules/myroom/index.html?room=${encodeURIComponent(room)}">All my duties</a>
+          ${reportLink}
           <button type="button" class="link-btn" id="changeRoom">Change room</button>
         </span>
       </div>`;
@@ -234,10 +239,12 @@
       B.fetchJson("modules/roster/tasks.json"),
       B.fetchJson("modules/roster/completions.json"),
       B.fetchJson("modules/roster/unavailability.json"),
-    ]).then(([rooms, schedule, tasks, completions, unavailability]) => {
+      // Optional: only used for the ArMA "Report a problem" link.
+      B.fetchJson(B.REGISTRY_PATH).catch(() => null),
+    ]).then(([rooms, schedule, tasks, completions, unavailability, registry]) => {
       barracksTimeZone = rooms.timezone || "";
       roster = {
-        rooms, schedule, tasks, completions, unavailability,
+        rooms, schedule, tasks, completions, unavailability, registry,
         completionsIndex: RL.buildCompletionsIndex(completions),
         unavailabilityIndex: RL.buildUnavailabilityIndex(unavailability),
       };

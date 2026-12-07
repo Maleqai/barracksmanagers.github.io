@@ -29,6 +29,9 @@ class RealDataBuildsTest(unittest.TestCase):
     def test_committed_buildings_are_valid(self):
         self.assertEqual(len(bd.parse_buildings(bd.read_csv_rows(bd.DATA / "buildings.csv"))), 1)
 
+    def test_committed_work_orders_config_is_valid(self):
+        self.assertTrue(bd.read_work_orders_config()["armaUrl"].startswith("https://"))
+
 
 class BuildingsTest(unittest.TestCase):
     def test_id_must_be_link_safe_and_name_defaults(self):

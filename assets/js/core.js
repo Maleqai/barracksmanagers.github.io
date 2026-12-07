@@ -214,8 +214,22 @@
     return period.until ? `${name} until ${formatDate(period.until, "short")}` : name;
   }
 
+  // What a resident pastes into an ArMA work order so it reaches the right
+  // room: "Building 25412, Room 106".
+  function workOrderLocation(registry, room) {
+    const building = registry && registry.building;
+    return building && building.name ? `${building.name}, Room ${room}` : `Room ${room}`;
+  }
+
+  // The ArMA link from data/workorders-config.json, or "" when it's off.
+  function workOrderUrl(registry) {
+    return (registry && registry.workOrders && registry.workOrders.armaUrl) || "";
+  }
+
   global.Barracks = {
     REGISTRY_PATH,
+    workOrderLocation,
+    workOrderUrl,
     roomStatusOn,
     roomStatusLabel,
     DAY_NAMES,

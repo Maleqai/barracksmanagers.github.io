@@ -59,6 +59,16 @@
         <ul class="today-status-list" id="leaveList"></ul>
         <div id="leaveReport"></div>
       </div>
+
+      <div class="card myroom-card" id="workOrderCard" hidden>
+        <h2 class="section-title">Something broken?</h2>
+        <p>Report it in ArMA, the Army's maintenance app, with your own ArMA account (or in the Digital Garrison app). Paste this as the location:</p>
+        <div class="workorder-location">
+          <code id="workOrderLocation"></code>
+          <button type="button" class="btn btn-secondary" id="copyLocation">Copy</button>
+        </div>
+        <a class="btn btn-secondary btn-block" id="workOrderLink" target="_blank" rel="noopener">Report a problem in ArMA</a>
+      </div>
     </div>
   </main>
 

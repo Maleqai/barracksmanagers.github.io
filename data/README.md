@@ -94,6 +94,16 @@ same room can't overlap; the sync fails with the line numbers if they do.
 Leave/TDY is separate (residents report it with a Google Form) and never
 moves anyone's cleaning duty.
 
+## `workorders-config.json` — the "Report a problem" link
+
+`armaUrl` is where residents report broken things: the Army Maintenance
+Application (ArMA), `https://www.armymaintenance.com`. Residents sign in
+there with their own ArMA account, or use the Digital Garrison app. The
+site can't file or track work orders; it links to ArMA from the Today
+page and My Room, and My Room shows "Building 25412, Room 106" with a
+Copy button so the request reaches the right room. Set `armaUrl` to `""`
+to hide the link.
+
 ## `roster-config.json`
 
 Two settings:

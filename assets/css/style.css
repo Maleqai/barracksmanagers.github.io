@@ -1509,3 +1509,20 @@ main.wide {
 body:has(main.wide) .site-header .header-inner {
   max-width: 1068px;
 }
+
+/* My Room: the building and room to paste into an ArMA work order. */
+.workorder-location {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.workorder-location code {
+  flex: 1;
+  padding: 0.6rem 0.75rem;
+  background: var(--ground);
+  border-radius: 8px;
+  font-family: inherit;
+  font-weight: 700;
+}

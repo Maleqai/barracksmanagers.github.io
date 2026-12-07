@@ -156,6 +156,35 @@
     }
   }
 
+  // Broken things go to ArMA (data/workorders-config.json). The site can't
+  // file a work order for anyone, so make the location easy to paste.
+  function renderWorkOrder(room) {
+    const card = document.getElementById("workOrderCard");
+    const url = B.workOrderUrl(data.registry);
+    card.hidden = !url;
+    if (!url) return;
+    const location = B.workOrderLocation(data.registry, room);
+    document.getElementById("workOrderLocation").textContent = location;
+    document.getElementById("workOrderLink").href = url;
+    const copy = document.getElementById("copyLocation");
+    copy.textContent = "Copy";
+    copy.onclick = () => {
+      const done = () => { copy.textContent = "Copied"; };
+      if (navigator.clipboard) navigator.clipboard.writeText(location).then(done, () => selectLocation());
+      else selectLocation();
+    };
+  }
+
+  // Fallback when the clipboard isn't available: select the text so the
+  // resident can copy it from the phone's own menu.
+  function selectLocation() {
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById("workOrderLocation"));
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
   // ------------------------------------------------------------------- flow
 
   function showRoom(rawRoom) {
@@ -181,6 +210,7 @@
     renderNextDuties(room, today);
     renderBeautification(room, today);
     renderLeave(room, today);
+    renderWorkOrder(room);
     view.hidden = false;
   }
 

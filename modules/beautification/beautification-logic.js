@@ -8,9 +8,10 @@
    repeat back to back, and rooms on leave/TDY that day sit out.
    Past draws are frozen, so editing data/roster.csv only changes
    draws that haven't happened yet. This file only reads them.
+   Pure functions only (no DOM), so tests/js can run them in Node.
    ============================================================ */
 
-(function () {
+(function (global) {
   "use strict";
 
   // The next `count` draws on or after todayStr ("YYYY-MM-DD"), soonest
@@ -27,13 +28,5 @@
       .slice(0, count);
   }
 
-  // "07:00" -> "7:00 AM"
-  function formatTime(hhmm) {
-    const [h, m] = hhmm.split(":").map(Number);
-    const period = h >= 12 ? "PM" : "AM";
-    const h12 = h % 12 === 0 ? 12 : h % 12;
-    return `${h12}:${String(m).padStart(2, "0")} ${period}`;
-  }
-
-  window.BeautificationLogic = { getSchedule, getPast, formatTime };
-})();
+  global.BeautificationLogic = { getSchedule, getPast };
+})(typeof window !== "undefined" ? window : globalThis);

@@ -19,6 +19,7 @@ on:
       - "data/completions-config.json"
       - "modules/roster/schedule.json"
       - "scripts/sync_completions.py"
+      - "scripts/lib/**"
   workflow_dispatch: {}
 
 permissions:

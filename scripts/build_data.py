@@ -19,16 +19,15 @@ import csv
 import json
 import re
 import sys
-from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
+from lib import ScriptError
+from lib.files import DATA, MODULES, ROOT, write_json
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
 
 
-class DataError(Exception):
+class DataError(ScriptError):
     pass
 
 
@@ -327,13 +326,6 @@ def build_events():
     return events
 
 
-def write_json(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-    path.write_text(text, encoding="utf-8")
-    print(f"Wrote {path.relative_to(ROOT)}")
-
-
 def main():
     try:
         rooms_json = build_roster()
@@ -346,12 +338,12 @@ def main():
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
 
-    write_json(ROOT / "modules" / "roster" / "rooms.json", rooms_json)
-    write_json(ROOT / "modules" / "roster" / "tasks.json", tasks_json)
-    write_json(ROOT / "modules" / "roster" / "notes.json", notes_json)
-    write_json(ROOT / "modules" / "calendar" / "events.json", events_json)
-    write_json(ROOT / "modules" / "sop" / "sop.json", sop_json)
-    write_json(ROOT / "modules" / "beautification" / "config.json", beautification_json)
+    write_json(MODULES / "roster" / "rooms.json", rooms_json)
+    write_json(MODULES / "roster" / "tasks.json", tasks_json)
+    write_json(MODULES / "roster" / "notes.json", notes_json)
+    write_json(MODULES / "calendar" / "events.json", events_json)
+    write_json(MODULES / "sop" / "sop.json", sop_json)
+    write_json(MODULES / "beautification" / "config.json", beautification_json)
 
 
 if __name__ == "__main__":

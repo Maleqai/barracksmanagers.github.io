@@ -44,7 +44,7 @@
   }
 
   function renderTodayRoom() {
-    Promise.all([
+    return Promise.all([
       fetch("modules/roster/rooms.json", { cache: "no-store" }).then((r) => r.json()),
       fetch("modules/roster/completions.json", { cache: "no-store" }).then((r) => r.json()),
       fetch("modules/roster/unavailability.json", { cache: "no-store" }).then((r) => r.json()),
@@ -152,7 +152,10 @@
         `<p class="empty-state">Couldn't load modules.json. If you're viewing this file directly from disk, serve it with a local web server instead — see the README.</p>`;
     });
 
-  renderTodayRoom();
-  renderNextEvent();
-  renderNextBeautification();
+  // Every widget needs the barracks' timezone to know what "today" is,
+  // so load it (inside renderTodayRoom) before rendering the others.
+  renderTodayRoom().then(() => {
+    renderNextEvent();
+    renderNextBeautification();
+  });
 })();

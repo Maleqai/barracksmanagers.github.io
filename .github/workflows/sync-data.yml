@@ -19,6 +19,12 @@ on:
 permissions:
   contents: write
 
+# All three data workflows commit to main. Running them one at a time
+# (instead of racing and retrying) keeps their pushes from colliding.
+concurrency:
+  group: barracks-data-sync
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -38,10 +44,13 @@ jobs:
         run: |
           git config user.name "barracks-data-sync[bot]"
           git config user.email "actions@users.noreply.github.com"
-          if git diff --quiet -- modules/roster/rooms.json modules/roster/tasks.json modules/roster/notes.json modules/calendar/events.json; then
+          # Publish every generated file build_data.py writes under modules/
+          # (rooms, tasks, notes, events, SOP text, beautification config...),
+          # not a hand-kept list that can fall out of date.
+          if [ -z "$(git status --porcelain -- modules/)" ]; then
             echo "No changes to publish."
           else
-            git add modules/roster/rooms.json modules/roster/tasks.json modules/roster/notes.json modules/calendar/events.json
+            git add -A -- modules/
             git commit -m "Sync site data from CSV [automated]"
             # Another workflow may have pushed since checkout -- replay this
             # commit on top of theirs and try again (only generated files

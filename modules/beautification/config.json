@@ -4,6 +4,7 @@
   "startTime": "07:00",
   "intervalDays": 14,
   "roomsPerDraw": 5,
+  "timezone": "America/New_York",
   "rooms": [
     "101",
     "102",

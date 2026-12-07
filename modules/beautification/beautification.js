@@ -16,11 +16,10 @@
   const nextRoomsEl = document.getElementById("beautNextRooms");
   const scheduleEl = document.getElementById("beautSchedule");
 
-  function todayStr() {
-    const now = new Date();
-    return window.BeautificationLogic.toDateStr(
-      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-    );
+  // Today in the barracks' timezone (config.timezone), so the "next"
+  // occurrence doesn't flip to the following one at 7-8 PM Eastern.
+  function todayStr(timeZone) {
+    return window.RosterLogic.todayStr(timeZone);
   }
 
   // "2026-09-11" -> "Friday, September 11, 2026"
@@ -41,7 +40,7 @@
   fetch("config.json", { cache: "no-store" })
     .then((r) => r.json())
     .then((config) => {
-      const today = todayStr();
+      const today = todayStr(config.timezone);
       const schedule = window.BeautificationLogic.getSchedule(config, today, 6);
       const next = schedule[0];
 

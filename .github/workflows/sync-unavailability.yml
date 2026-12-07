@@ -24,6 +24,12 @@ on:
 permissions:
   contents: write
 
+# All three data workflows commit to main. Running them one at a time
+# (instead of racing and retrying) keeps their pushes from colliding.
+concurrency:
+  group: barracks-data-sync
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest

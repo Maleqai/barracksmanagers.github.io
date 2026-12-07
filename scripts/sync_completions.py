@@ -39,6 +39,8 @@ TIMESTAMP_HEADER = "Timestamp"
 # duty day (a make-up for a missed day); when blank or missing from the
 # form, it counts for the day it was submitted.
 DUTY_DAY_HEADER = "Which duty day are you completing?"
+# Other titles the duty day question is known to use on the live form.
+DUTY_DAY_HEADER_ALIASES = ["What day are you completing for?"]
 
 # How many days back a missed duty can still be made up. Overridable with
 # "makeUpWindowDays" in data/completions-config.json.
@@ -152,10 +154,12 @@ def find_duty_day_header(headers):
     """The duty day column: the exact wording if present, otherwise any
     column that mentions "duty day" (ignoring case), so small wording
     differences in the form don't silently turn make-ups off."""
-    if DUTY_DAY_HEADER in headers:
-        return DUTY_DAY_HEADER
+    for exact in [DUTY_DAY_HEADER] + DUTY_DAY_HEADER_ALIASES:
+        if exact in headers:
+            return exact
     for h in headers:
-        if "duty day" in (h or "").lower():
+        lower = (h or "").lower()
+        if "duty day" in lower or "day are you completing" in lower:
             return h
     return None
 

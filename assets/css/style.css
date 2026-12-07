@@ -1,28 +1,58 @@
 /* ============================================================
    Barracks Manager Automation — shared stylesheet
    Loaded by index.html and every module page.
+
+   Color rules (keep these when adding modules):
+   - --signal (high-vis yellow) only marks "this is about you":
+     your room, and the one main action on a page.
+   - --done (green) and --away (slate blue) are the only status
+     colors. Never show a status by color alone -- pair it with a
+     checkmark, text, or strikethrough.
+   - Floors are told apart by position and label, never by color.
    ============================================================ */
 
 :root {
-  --olive-dark: #2f3b27;
-  --olive: #3d4a34;
-  --olive-light: #5a6b4c;
-  --tan: #c9b899;
-  --tan-light: #f0ead9;
-  --bg: #f5f3ee;
-  --card-bg: #ffffff;
-  --ink: #24291f;
-  --ink-muted: #5c6353;
-  --border: #ddd6c4;
-  --accent: #b5651d;
+  --ground: #eef0eb;
+  --panel: #ffffff;
+  --panel-sunk: #e6e9e1;
+  --ink: #1c2219;
+  --ink-muted: #545b4d;
+  --line: #d6dbcf;
+  --line-strong: #a9b09f;
+  --olive: #34422c;
+  --olive-deep: #273220;
+  --on-olive: #f4f6ef;
+  --on-olive-muted: #c9d2be;
+  --signal: #e3f25a;
+  --done: #23633d;
+  --done-bg: #dcebdf;
+  --away: #3a5878;
+  --away-bg: #dce5ee;
   --danger: #a13d3d;
-  --success: #2e7d4f;
-  --success-bg: #e3f0e7;
-  --warn: #b5651d;
-  --warn-bg: #faead7;
-  --radius: 10px;
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.06);
-  --shadow-hover: 0 4px 14px rgba(0, 0, 0, 0.12);
+
+  --radius-lg: 18px;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --tap: 44px;
+  --tabbar-h: 64px;
+
+  --font: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Legacy names, kept so older module CSS keeps working. */
+  --olive-dark: var(--olive);
+  --olive-light: #5a6b4c;
+  --tan: var(--line-strong);
+  --tan-light: var(--panel-sunk);
+  --bg: var(--ground);
+  --card-bg: var(--panel);
+  --border: var(--line);
+  --accent: var(--olive);
+  --success: var(--done);
+  --success-bg: var(--done-bg);
+  --warn: var(--away);
+  --warn-bg: var(--away-bg);
+  --shadow: none;
+  --shadow-hover: none;
 }
 
 * {
@@ -35,103 +65,155 @@ html, body {
 }
 
 body {
-  font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
-  background: var(--bg);
+  font-family: var(--font);
+  font-size: 16px;
+  background: var(--ground);
   color: var(--ink);
   line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
 }
 
 a {
-  color: var(--olive-dark);
+  color: var(--olive);
 }
 
+:focus-visible {
+  outline: 3px solid var(--olive);
+  outline-offset: 2px;
+}
+
+/* Room numbers and big dates: condensed, like a door placard. */
+.placard {
+  font-weight: 800;
+  font-stretch: 72%;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Header ---------- */
+
 .site-header {
-  background: var(--olive-dark);
-  color: var(--tan-light);
-  padding: 1.25rem 1.5rem;
+  padding: 1.1rem 1.25rem 0.25rem;
 }
 
 .site-header .header-inner {
-  max-width: 1100px;
+  max-width: 728px;
   margin: 0 auto;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .site-header h1 {
   margin: 0;
-  font-size: 1.4rem;
-  letter-spacing: 0.02em;
+  font-size: 1.85rem;
+  line-height: 1.15;
+  font-weight: 800;
+  font-stretch: 75%;
 }
 
 .site-header .tagline {
-  margin: 0.15rem 0 0;
-  color: var(--tan);
-  font-size: 0.9rem;
+  margin: 0.2rem 0 0;
+  color: var(--ink-muted);
+  font-size: 0.95rem;
 }
 
-.site-header nav a {
-  color: var(--tan-light);
-  text-decoration: none;
-  font-size: 0.9rem;
-  border-bottom: 1px solid transparent;
-}
-
-.site-header nav a:hover {
-  border-bottom-color: var(--tan);
-}
-
+/* Reading width by default; calendar pages opt into .wide. */
 main {
-  max-width: 1100px;
+  max-width: 760px;
   margin: 0 auto;
-  padding: 1.75rem 1.5rem 3rem;
+  padding: 1rem 1rem 2rem;
 }
+
+/* ---------- Bottom tab bar (assets/js/tabbar.js) ---------- */
+
+.tab-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding: 4px 4px env(safe-area-inset-bottom, 0px);
+}
+
+.tab-bar ul {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  max-width: 640px;
+  display: grid;
+  grid-template-columns: repeat(var(--tab-count, 5), minmax(0, 1fr));
+}
+
+.tab-bar a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.tab-bar a svg {
+  width: 22px;
+  height: 22px;
+}
+
+.tab-bar a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.tab-bar a[aria-current="page"] svg {
+  stroke-width: 2.4;
+}
+
+/* ---------- Panels ---------- */
 
 .card {
-  background: var(--card-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 1.25rem;
+  background: var(--panel);
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.1rem;
 }
 
 .section-title {
-  font-size: 1.05rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--olive-dark);
-  margin: 0 0 0.9rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0 0 0.6rem;
 }
+
+/* ---------- Dashboard ---------- */
 
 .today-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 1rem;
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
 }
 
 .today-card .label {
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-muted);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--ink);
   margin: 0 0 0.4rem;
 }
 
 .today-card .value {
-  font-size: 1.3rem;
+  font-size: 1.15rem;
   font-weight: 600;
-  color: var(--olive-dark);
   margin: 0;
 }
 
-.today-card .sub {
-  font-size: 0.85rem;
+.today-card .sub,
+.value + .sub {
+  font-size: 0.95rem;
   color: var(--ink-muted);
-  margin-top: 0.3rem;
+  margin: 0.2rem 0 0;
 }
 
 .duty-summary {
@@ -140,85 +222,120 @@ main {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
 }
 
 .duty-summary li {
-  font-size: 1.05rem;
-  color: var(--olive-dark);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  min-height: var(--tap);
+  border-bottom: 1px solid var(--line);
+  font-size: 1rem;
 }
 
-.duty-summary li strong {
-  color: var(--ink);
+.duty-summary li:last-child {
+  border-bottom: none;
 }
 
 .duty-summary .mini-done {
-  color: var(--success);
+  color: var(--done);
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
 }
 
 .duty-summary .mini-pending {
   color: var(--ink-muted);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
 }
 
 .duty-summary .mini-unavailable {
-  color: var(--warn);
+  color: var(--away);
   font-weight: 600;
-  font-size: 0.85rem;
-}
-
-.duty-summary li a {
-  font-size: 0.85rem;
+  font-size: 0.9rem;
 }
 
 .module-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1rem;
+  gap: 0.75rem;
 }
 
 .module-card {
   display: block;
   text-decoration: none;
   color: inherit;
-  transition: box-shadow 0.15s ease, transform 0.15s ease;
-}
-
-.module-card:hover {
-  box-shadow: var(--shadow-hover);
-  transform: translateY(-2px);
 }
 
 .module-card .icon {
-  font-size: 1.8rem;
-  display: block;
-  margin-bottom: 0.5rem;
+  display: none;
 }
 
 .module-card h3 {
-  margin: 0 0 0.3rem;
-  color: var(--olive-dark);
+  margin: 0 0 0.2rem;
+  font-size: 1.05rem;
 }
 
 .module-card p {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   color: var(--ink-muted);
 }
 
-.back-link {
-  display: inline-block;
-  margin-bottom: 1.25rem;
-  font-size: 0.9rem;
+/* ---------- Buttons and links ---------- */
+
+.btn,
+.report-duty-btn,
+.report-unavailable-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 1.25rem;
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.05rem;
   text-decoration: none;
-  color: var(--olive-dark);
+  cursor: pointer;
 }
 
-.back-link:hover {
-  text-decoration: underline;
+.btn-primary,
+.report-duty-btn {
+  background: var(--signal);
+  color: var(--ink);
+  border: 2px solid var(--ink);
 }
+
+.btn-secondary,
+.report-unavailable-btn {
+  background: transparent;
+  color: var(--olive);
+  border: 1.5px solid var(--olive);
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.btn-block {
+  display: flex;
+  width: 100%;
+}
+
+#reportLinkWrap .report-duty-btn,
+#reportUnavailableWrap .report-unavailable-btn {
+  width: 100%;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-size: 0.95rem;
+  color: var(--olive);
+}
+
+/* ---------- Month calendars (roster + events) ---------- */
 
 .module-header {
   display: flex;
@@ -226,59 +343,71 @@ main {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
 }
 
 .month-nav {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
-.month-nav button {
-  background: var(--olive);
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 0.4rem 0.75rem;
+.month-nav button,
+.icon-btn {
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.1rem;
   cursor: pointer;
-  font-size: 0.95rem;
-}
-
-.month-nav button:hover {
-  background: var(--olive-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .month-nav .month-label {
-  font-weight: 600;
+  font-weight: 700;
   min-width: 11ch;
   text-align: center;
+}
+
+.today-btn {
+  min-height: var(--tap);
+  padding: 0 1rem;
+  border-radius: 22px;
+  border: 1.5px solid var(--olive);
+  background: transparent;
+  color: var(--olive);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
 }
 
 .calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
-  margin-bottom: 1.5rem;
 }
 
 .calendar-grid .dow {
   text-align: center;
-  font-size: 0.75rem;
-  text-transform: uppercase;
+  font-size: 0.8rem;
   color: var(--ink-muted);
   padding-bottom: 0.25rem;
 }
 
 .day-cell {
-  min-height: 108px;
+  min-height: 96px;
   min-width: 0;
-  background: var(--card-bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
   padding: 0.35rem;
   font-size: 0.8rem;
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -290,25 +419,20 @@ main {
 }
 
 .day-cell.weekend {
-  background: var(--tan-light);
+  background: transparent;
+  border-style: dashed;
 }
 
 .day-cell.today {
-  border-color: var(--accent);
-  border-width: 2px;
+  border: 2px solid var(--olive);
 }
 
 .day-cell .date-num {
-  font-weight: 600;
-  color: var(--ink);
+  font-weight: 700;
 }
 
 .day-cell.has-event {
   cursor: pointer;
-}
-
-.day-cell.has-event:hover {
-  box-shadow: var(--shadow-hover);
 }
 
 .event-dot {
@@ -316,12 +440,12 @@ main {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--olive);
   margin-right: 4px;
 }
 
 .event-title-mini {
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   color: var(--ink-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -329,47 +453,44 @@ main {
 }
 
 .room-assignment {
-  font-size: 0.72rem;
-  color: var(--olive-dark);
-  background: var(--tan-light);
-  border-radius: 4px;
-  padding: 0.1rem 0.3rem;
-  border-left: 3px solid var(--olive);
+  font-size: 0.78rem;
+  background: var(--panel-sunk);
+  border-radius: 5px;
+  padding: 0.05rem 0.3rem;
   display: flex;
   align-items: baseline;
   gap: 0.25rem;
   white-space: nowrap;
   overflow: hidden;
-  max-width: 100%;
   min-width: 0;
 }
 
-.room-assignment.floor-1 { border-left-color: var(--olive); }
-.room-assignment.floor-2 { border-left-color: var(--accent); }
-.room-assignment.floor-3 { border-left-color: var(--olive-light); }
-
 .room-assignment .floor-tag {
-  opacity: 0.65;
+  color: var(--ink-muted);
   flex-shrink: 0;
 }
 
 .room-assignment .room-num {
-  font-weight: 600;
+  font-weight: 700;
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .room-assignment.is-done {
-  background: var(--success-bg);
-  border-left-color: var(--success);
+  background: var(--done-bg);
+  color: var(--done);
 }
 
 .room-assignment.is-unavailable {
-  background: var(--warn-bg);
-  border-left-color: var(--warn);
+  background: var(--away-bg);
+  color: var(--away);
+}
+
+.room-assignment.is-unavailable .room-num {
+  text-decoration: line-through;
 }
 
 .room-assignment .done-check {
-  color: var(--success);
   font-weight: 700;
   margin-left: auto;
   flex-shrink: 0;
@@ -387,23 +508,52 @@ main {
   min-width: 0;
 }
 
+/* Status key under the roster calendar. */
+.status-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.status-key li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.status-key .swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--panel-sunk);
+}
+
+.status-key .swatch.is-done { background: var(--done-bg); box-shadow: inset 0 0 0 1px var(--done); }
+.status-key .swatch.is-away { background: var(--away-bg); box-shadow: inset 0 0 0 1px var(--away); }
+.status-key .swatch.is-today { background: var(--panel); box-shadow: inset 0 0 0 2px var(--olive); }
+
+/* ---------- Event calendar ---------- */
+
 .detail-panel {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1rem 1.25rem;
-  background: var(--card-bg);
-  margin-bottom: 1.5rem;
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.1rem;
+  background: var(--panel);
+  margin-bottom: 1rem;
 }
 
 .detail-panel h3 {
   margin: 0 0 0.3rem;
-  color: var(--olive-dark);
 }
 
 .detail-panel .detail-date {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   color: var(--ink-muted);
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.4rem;
 }
 
 .event-list {
@@ -412,289 +562,306 @@ main {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
 }
 
 .event-list li {
-  border-left: 3px solid var(--accent);
-  padding: 0.4rem 0.75rem;
-  background: var(--card-bg);
-  border-radius: 0 6px 6px 0;
-  border-top: 1px solid var(--border);
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.event-list li:last-child {
+  border-bottom: none;
 }
 
 .event-list .ev-date {
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   color: var(--ink-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .event-list .ev-title {
-  font-weight: 600;
-  color: var(--ink);
+  font-weight: 700;
 }
+
+/* ---------- Roster lists ---------- */
 
 .floor-columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 1rem;
 }
 
 .floor-columns h4 {
-  margin: 0 0 0.5rem;
-  color: var(--olive-dark);
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
 }
 
 .floor-columns ul {
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: 0.88rem;
+  font-size: 0.95rem;
 }
 
 .floor-columns li {
-  padding: 0.15rem 0;
+  padding: 0.2rem 0;
   color: var(--ink-muted);
 }
 
 .floor-columns li.assigned-today {
-  color: var(--accent);
+  color: var(--ink);
   font-weight: 700;
 }
 
 .floor-columns li.is-unavailable {
-  color: var(--warn);
-  font-weight: 700;
+  color: var(--away);
+  font-weight: 600;
 }
 
 .empty-state {
   color: var(--ink-muted);
-  font-style: italic;
-  font-size: 0.9rem;
-}
-
-.today-status-list {
-  list-style: none;
+  font-size: 0.95rem;
   margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
 }
 
-.today-status-row {
-  padding: 0.6rem 0.8rem;
-  border-radius: 6px;
-  font-size: 0.95rem;
-  border: 1px solid var(--border);
-}
-
-.today-status-row.is-done {
-  background: var(--success-bg);
-  border-color: var(--success);
-  color: var(--olive-dark);
-}
-
-.today-status-row.is-pending {
-  background: var(--tan-light);
-  color: var(--ink);
-}
-
-.today-status-row.is-unavailable {
-  background: var(--warn-bg);
-  border-color: var(--warn);
-  color: var(--olive-dark);
-}
-
-.report-duty-btn {
-  display: inline-block;
-  background: var(--accent);
-  color: #fff;
-  text-decoration: none;
-  font-weight: 600;
-  padding: 0.6rem 1.1rem;
-  border-radius: 8px;
-  font-size: 0.95rem;
-}
-
-.report-duty-btn:hover {
-  opacity: 0.92;
-}
-
-.report-unavailable-btn {
-  display: inline-block;
-  background: var(--card-bg);
-  color: var(--warn);
-  text-decoration: none;
-  font-weight: 600;
-  padding: 0.6rem 1.1rem;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  border: 1.5px solid var(--warn);
-}
-
-.report-unavailable-btn:hover {
-  background: var(--warn-bg);
-}
-
+.today-status-list,
 .unavailable-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
 }
 
+.today-status-row,
 .unavailable-row {
-  padding: 0.6rem 0.8rem;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  border: 1px solid var(--border);
-  background: var(--tan-light);
-  color: var(--ink);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-height: var(--tap);
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.95rem;
 }
 
+.today-status-row:last-child,
+.unavailable-row:last-child {
+  border-bottom: none;
+}
+
+.today-status-row.is-done {
+  color: var(--done);
+}
+
+.today-status-row.is-unavailable,
 .unavailable-row.is-now {
-  background: var(--warn-bg);
-  border-color: var(--warn);
+  color: var(--away);
+}
+
+.today-status-row strong,
+.unavailable-row strong {
+  color: var(--ink);
 }
 
 .unavailable-note {
   color: var(--ink-muted);
-  font-style: italic;
 }
 
 .notes-list {
   margin: 0;
-  padding: 0;
-  list-style: none;
+  padding: 0 0 0 1.1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.6rem;
+  font-size: 0.95rem;
 }
 
-.notes-list li {
-  font-size: 0.9rem;
-  color: var(--ink);
-  padding-left: 1rem;
-  position: relative;
-}
-
-.notes-list li::before {
-  content: "•";
-  position: absolute;
-  left: 0;
-  color: var(--olive);
-}
-
-.sop-search-wrap {
+/* Collapsible sections (<details class="fold">). */
+.fold {
+  background: var(--panel);
+  border-radius: var(--radius-lg);
   margin-bottom: 0.75rem;
+}
+
+.fold > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 56px;
+  padding: 0.5rem 1.1rem;
+  font-weight: 700;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-right: 2.4px solid currentColor;
+  border-bottom: 2.4px solid currentColor;
+  transform: rotate(45deg);
+  margin-top: -4px;
+  flex-shrink: 0;
+}
+
+.fold[open] > summary::after {
+  transform: rotate(-135deg);
+  margin-top: 4px;
+}
+
+.fold > .fold-body {
+  padding: 0 1.1rem 1rem;
+}
+
+/* ---------- SOP ---------- */
+
+.sop-search-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--ground);
+  padding: 0.5rem 0 0.6rem;
 }
 
 .sop-search-input {
   width: 100%;
-  font-size: 1rem;
-  padding: 0.65rem 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
+  min-height: 52px;
+  font: inherit;
+  font-size: 1.05rem;
+  padding: 0 1rem 0 2.75rem;
+  border: 2px solid var(--olive);
+  border-radius: 14px;
+  background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2334422c' stroke-width='2.4'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") no-repeat 0.9rem center;
   color: var(--ink);
 }
 
 .sop-search-input:focus {
-  outline: 2px solid var(--olive);
-  outline-offset: 1px;
+  outline: 3px solid var(--signal);
+  outline-offset: 0;
 }
 
 .sop-search-hint {
   margin: 0.4rem 0 0;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+}
+
+.topic-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.topic-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 0.9rem;
+  border-radius: 20px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.subhead {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
   color: var(--ink-muted);
 }
 
 .sop-results-list {
   list-style: none;
-  margin: 0.75rem 0 0;
+  margin: 0 0 1.25rem;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  background: var(--panel);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.sop-results-list .empty-state {
+  padding: 1rem 1.1rem;
 }
 
 .sop-result-link {
   display: block;
   text-decoration: none;
   color: inherit;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.6rem 0.8rem;
-  background: var(--bg);
+  padding: 0.75rem 1.1rem;
+  border-bottom: 1px solid var(--line);
 }
 
-.sop-result-link:hover {
-  border-color: var(--olive);
+.sop-result:last-child .sop-result-link {
+  border-bottom: none;
 }
 
 .sop-result-breadcrumb {
   display: block;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-size: 0.82rem;
   color: var(--ink-muted);
-  margin-bottom: 0.2rem;
+  margin-bottom: 0.15rem;
 }
 
 .sop-result-text {
-  font-size: 0.92rem;
-  color: var(--ink);
+  font-size: 0.95rem;
 }
 
 .sop-result-text mark {
-  background: var(--tan);
+  background: var(--signal);
   color: var(--ink);
   border-radius: 3px;
   padding: 0 0.1rem;
 }
 
-.sop-node {
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border);
+.sop-source {
+  margin: 0.2rem 0 0;
+  color: var(--ink-muted);
+  font-size: 0.95rem;
 }
 
-.sop-node:last-child {
-  border-bottom: none;
+.sop-node {
+  padding: 0.6rem 0;
+  scroll-margin-top: 90px;
 }
 
 .sop-node .sop-node {
-  border-bottom: none;
-  padding-left: 1rem;
-  border-left: 2px solid var(--border);
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--line);
 }
 
 .sop-heading {
-  color: var(--olive-dark);
-  margin: 0 0 0.4rem;
+  margin: 0 0 0.35rem;
 }
 
 .sop-node h3.sop-heading { font-size: 1.05rem; }
-.sop-node h4.sop-heading { font-size: 0.98rem; }
-.sop-node h5.sop-heading { font-size: 0.92rem; }
+.sop-node h4.sop-heading { font-size: 1rem; }
+.sop-node h5.sop-heading,
+.sop-node h6.sop-heading { font-size: 0.95rem; }
 
 .sop-node p {
   margin: 0 0 0.5rem;
-  font-size: 0.92rem;
-  color: var(--ink);
+  font-size: 0.95rem;
+  max-width: 70ch;
 }
 
 .sop-item-list {
   margin: 0 0 0.5rem;
   padding-left: 1.25rem;
-  font-size: 0.9rem;
-  color: var(--ink);
+  font-size: 0.95rem;
+  max-width: 70ch;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -705,7 +872,7 @@ main {
 }
 
 @keyframes sop-flash-anim {
-  0% { background: var(--tan); }
+  0% { background: var(--signal); }
   100% { background: transparent; }
 }
 
@@ -715,12 +882,11 @@ main {
 
 .sop-annex-figure img {
   max-width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .sop-annex-figure figcaption {
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   color: var(--ink-muted);
   margin-top: 0.3rem;
 }
@@ -733,41 +899,41 @@ main {
 }
 
 .sop-building-card {
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
   overflow: hidden;
-  background: var(--bg);
 }
 
 .sop-building-label {
   padding: 0.5rem 0.65rem;
-  font-size: 0.85rem;
-  color: var(--ink);
+  font-size: 0.9rem;
 }
 
 .sop-building-card img {
   width: 100%;
   display: block;
-  border-top: 1px solid var(--border);
 }
 
-.beaut-room-pills {
+/* ---------- Beautification ---------- */
+
+.beaut-room-pills,
+.beaut-mini-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  margin-top: 0.6rem;
+  margin-top: 0.5rem;
 }
 
-.beaut-room-pill {
+.beaut-room-pill,
+.beaut-mini-pill {
   display: inline-block;
-  background: var(--tan-light);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--olive);
-  border-radius: 6px;
-  padding: 0.3rem 0.7rem;
-  font-weight: 600;
-  font-size: 0.9rem;
-  color: var(--olive-dark);
+  background: var(--panel-sunk);
+  border-radius: var(--radius-sm);
+  padding: 0.2rem 0.65rem;
+  font-weight: 800;
+  font-stretch: 75%;
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .beaut-schedule-list {
@@ -776,12 +942,15 @@ main {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
 }
 
 .beaut-schedule-row {
-  padding-bottom: 0.9rem;
-  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.beaut-schedule-row:first-child {
+  padding-top: 0;
 }
 
 .beaut-schedule-row:last-child {
@@ -791,34 +960,26 @@ main {
 
 .beaut-schedule-date {
   font-weight: 600;
-  color: var(--ink);
-  font-size: 0.92rem;
 }
 
-.beaut-mini-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-top: 0.35rem;
-}
-
-.beaut-mini-pill {
-  font-size: 0.78rem;
-  background: var(--tan-light);
-  border-radius: 4px;
-  padding: 0.1rem 0.4rem;
-  color: var(--olive-dark);
-}
+/* ---------- Footer ---------- */
 
 .site-footer {
   text-align: center;
   color: var(--ink-muted);
-  font-size: 0.8rem;
-  padding: 1.5rem 1rem 2.5rem;
+  font-size: 0.85rem;
+  padding: 0.5rem 1rem 1.5rem;
 }
 
-.site-footer a {
-  color: var(--ink-muted);
+.site-footer:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Tighten up the calendar grid on narrow phone screens */
@@ -830,7 +991,7 @@ main {
   .day-cell {
     min-height: 78px;
     padding: 0.2rem;
-    font-size: 0.68rem;
+    font-size: 0.7rem;
     border-radius: 5px;
     gap: 1px;
   }
@@ -840,100 +1001,110 @@ main {
   }
 
   .day-cell .date-num {
-    font-size: 0.75rem;
+    font-size: 0.78rem;
   }
 
   .event-title-mini {
-    font-size: 0.6rem;
+    font-size: 0.62rem;
   }
 
   .room-assignment {
-    font-size: 0.62rem;
-    padding: 0.05rem 0.2rem 0.05rem 0.35rem;
+    font-size: 0.66rem;
+    padding: 0.05rem 0.2rem;
   }
 
-  /* Room numbers, not the "1F"/"2F" labels, are what fits on a phone
-     screen -- the colored left border on .room-assignment still marks
-     which floor each line is. See the legend under the calendar. */
-  .room-assignment .floor-tag {
-    display: none;
-  }
-
-  /* Same reasoning as the floor-tag above: no room left for a ✓ glyph
-     next to the room number at this width -- the green background and
-     border on .is-done already signal "done" without it. */
-  .room-assignment .done-check {
-    display: none;
-  }
-
-  /* Same reasoning again for the 🧳 unavailable glyph -- the warm
-     background and border on .is-unavailable already signal it. */
+  /* Rows are always Floor 1, 2, 3 top to bottom, so the "1F" tag and
+     the status glyphs give way to the room number at this width; the
+     background color plus strikethrough still carry the status. */
+  .room-assignment .floor-tag,
+  .room-assignment .done-check,
   .room-assignment .unavailable-flag {
     display: none;
   }
 
   .calendar-grid .dow {
-    font-size: 0.62rem;
+    font-size: 0.66rem;
   }
+}
+
+/* ---------- Spacing helpers ---------- */
+
+.stack-gap {
+  margin-bottom: 1rem;
+}
+
+.top-gap {
+  margin-top: 0.9rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* ============================================================
    My room + mark done
-   (modules/myroom, the roster's "Today's status" card and the
-   dashboard's duty widget)
+   (modules/myroom, the roster's "On duty today" card and the
+   home page's duty widgets)
    ============================================================ */
 
 .mark-done-btn {
-  display: inline-block;
-  background: var(--accent);
-  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 0.9rem;
+  background: var(--olive);
+  color: var(--on-olive);
   border: 0;
+  border-radius: 10px;
   text-decoration: none;
   font: inherit;
-  font-weight: 600;
-  font-size: 0.85rem;
-  padding: 0.3rem 0.7rem;
-  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.mark-done-btn:hover {
-  opacity: 0.92;
-}
-
 .today-status-row.is-missed {
-  background: var(--card-bg);
-  border-style: dashed;
+  color: var(--ink);
 }
 
 .subsection-title {
   font-size: 1rem;
-  margin: 1.1rem 0 0.3rem;
+  font-weight: 700;
+  margin: 0.9rem 0 0.3rem;
 }
 
 .hint {
   color: var(--ink-muted);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   margin: 0.6rem 0 0;
 }
 
 .missed-wrap summary {
   cursor: pointer;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
 }
 
 .missed-wrap .today-status-list {
-  margin-top: 0.6rem;
+  margin-top: 0.4rem;
 }
 
 .myroom-picker,
 .myroom-card {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
 }
 
 .myroom-picker label {
   display: block;
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 0.4rem;
 }
 
@@ -943,18 +1114,23 @@ main {
   flex-wrap: wrap;
 }
 
-.myroom-picker-row input {
+.myroom-picker-row input,
+.room-picker input {
   font: inherit;
-  font-size: 1.1rem;
-  padding: 0.45rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  width: 8rem;
+  font-size: 1.15rem;
+  min-height: 52px;
+  padding: 0 0.9rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  width: 9rem;
 }
 
 .myroom-picker-row .mark-done-btn {
-  font-size: 0.95rem;
-  padding: 0.5rem 1rem;
+  min-height: 52px;
+  font-size: 1rem;
+  padding: 0 1.1rem;
 }
 
 .myroom-duty-list {
@@ -962,16 +1138,367 @@ main {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.8rem;
+  gap: 0.9rem;
 }
 
 .myroom-task-list {
   margin: 0.3rem 0 0;
   padding-left: 1.2rem;
   color: var(--ink-muted);
+  font-size: 0.95rem;
+}
+
+/* ============================================================
+   Home: "your duty" card
+   ============================================================ */
+
+.duty-hero {
+  background: var(--olive);
+  color: var(--on-olive);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-bottom: 1rem;
+  border-top: 10px solid var(--signal);
+}
+
+.duty-hero a {
+  color: var(--on-olive);
+}
+
+.duty-hero-body {
+  padding: 1rem 1.2rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.duty-hero-body > * {
+  margin: 0;
+}
+
+.duty-hero-kicker {
+  color: var(--on-olive-muted);
+  font-size: 0.95rem;
+}
+
+.duty-hero-title {
+  font-size: 2.6rem;
+  line-height: 1;
+  margin-top: -0.4rem;
+}
+
+.duty-hero-title:not(.placard) {
+  font-size: 1.6rem;
+  font-weight: 800;
+  font-stretch: 80%;
+}
+
+.duty-hero-text {
+  font-size: 1rem;
+  margin-top: -0.35rem;
+}
+
+.duty-tasks {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.duty-tasks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.duty-tasks li::before {
+  content: "";
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 0.2rem;
+  border: 2px solid var(--on-olive-muted);
+  border-radius: 4px;
+}
+
+.duty-hero-status {
+  font-weight: 700;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.duty-hero-leave {
+  text-align: center;
+  font-size: 0.95rem;
+  padding: 0.6rem 0;
+}
+
+.duty-missed {
+  list-style: none;
+  padding: 0.75rem 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.duty-missed li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.duty-hero .mark-done-btn {
+  background: var(--on-olive);
+  color: var(--olive);
+}
+
+.duty-hero-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.4rem 1.2rem;
+  background: var(--olive-deep);
+  font-size: 0.95rem;
+}
+
+.duty-hero-footer .placard {
+  font-size: 1.15rem;
+}
+
+.duty-hero-links {
+  display: flex;
+  gap: 1rem;
+}
+
+.duty-hero-links a,
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--on-olive);
+  font: inherit;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.room-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.room-picker input {
+  flex: 1 1 8rem;
+  border-color: transparent;
+}
+
+.duty-hero-error {
+  color: var(--signal);
+  font-weight: 600;
+}
+
+/* Rows in "On duty today". */
+.duty-room {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.room-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.2rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--panel-sunk);
+  font-size: 1.25rem;
+}
+
+.room-chip.is-you,
+.beaut-mini-pill.is-you,
+.beaut-room-pill.is-you,
+.room-assignment.is-you {
+  background: var(--signal);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.duty-floor {
+  color: var(--ink-muted);
   font-size: 0.9rem;
+}
+
+.home .duty-summary li {
+  min-height: 56px;
+  padding: 0.4rem 0;
 }
 
 [hidden] {
   display: none !important;
+}
+
+/* ============================================================
+   Roster: week list (default on phones) and view toggle
+   ============================================================ */
+
+.view-toggle {
+  display: inline-flex;
+  padding: 3px;
+  margin-bottom: 0.75rem;
+  border-radius: 24px;
+  background: var(--panel-sunk);
+}
+
+.view-toggle button {
+  min-height: 40px;
+  min-width: 5.5rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.view-toggle button[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.week-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.week-day {
+  background: var(--panel);
+  border-radius: 16px;
+  padding: 0.7rem 0.9rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.week-day.is-today {
+  box-shadow: inset 0 0 0 2px var(--olive);
+}
+
+.week-day > * {
+  margin: 0;
+}
+
+.week-day-when {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.week-day-name {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.week-day-date {
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+.week-day-badge {
+  align-self: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--on-olive);
+  background: var(--olive);
+  padding: 0.1rem 0.5rem;
+  border-radius: 10px;
+}
+
+.week-day-tasks {
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.week-day-rooms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.week-day-rooms .room-chip {
+  min-height: 42px;
+  gap: 0.25rem;
+}
+
+.room-chip.is-done {
+  background: var(--done-bg);
+  color: var(--done);
+}
+
+.room-chip.is-away {
+  background: var(--away-bg);
+  color: var(--away);
+  text-decoration: line-through;
+}
+
+.chip-check {
+  font-size: 0.9em;
+}
+
+.status-key .swatch.is-you {
+  background: var(--signal);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.missed-wrap > summary {
+  list-style: none;
+  gap: 0.5rem;
+}
+
+.missed-wrap > summary::-webkit-details-marker {
+  display: none;
+}
+
+.missed-wrap > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2.2px solid currentColor;
+  border-bottom: 2.2px solid currentColor;
+  transform: rotate(45deg);
+  margin-top: -4px;
+}
+
+.missed-wrap[open] > summary::after {
+  transform: rotate(-135deg);
+  margin-top: 4px;
+}
+
+main.wide {
+  max-width: 1100px;
+}
+
+body:has(main.wide) .site-header .header-inner {
+  max-width: 1068px;
 }

@@ -4,48 +4,48 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Event Calendar — Barracks Manager Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" />
   <link rel="stylesheet" href="../../assets/css/style.css" />
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
       <div>
-        <h1>📅 Event Calendar</h1>
-        <p class="tagline">Upcoming inspections, drills, meetings, and other events</p>
+        <h1>Events</h1>
+        <p class="tagline">Inspections, drills, meetings and other dates</p>
       </div>
-      <nav><a href="../../index.html">Dashboard</a></nav>
     </div>
   </header>
 
-  <main>
-    <a class="back-link" href="../../index.html">&larr; Back to dashboard</a>
-
-    <div class="module-header">
-      <div class="month-nav">
-        <button id="prevMonth" aria-label="Previous month">&larr;</button>
-        <span class="month-label" id="monthLabel"></span>
-        <button id="nextMonth" aria-label="Next month">&rarr;</button>
-      </div>
-      <button id="todayBtn" class="back-link" style="border:1px solid var(--border); border-radius:6px; padding:0.35rem 0.7rem; background:var(--card-bg); cursor:pointer;">Jump to today</button>
-    </div>
-
-    <div class="card" style="margin-bottom:1.5rem;">
-      <div class="calendar-grid" id="calendarGrid"></div>
-    </div>
-
-    <div id="detailPanel"></div>
-
-    <div class="card">
+  <main class="wide">
+    <section class="card stack-gap">
       <h2 class="section-title">Upcoming events</h2>
       <ul class="event-list" id="upcomingList"></ul>
-    </div>
-  </main>
+    </section>
 
-  <footer class="site-footer">
-    <p>Edit <code>events.json</code> in this module's folder to add, change, or remove events.</p>
-  </footer>
+    <details class="fold" id="monthSection" open>
+      <summary>Month calendar</summary>
+      <div class="fold-body">
+      <div class="module-header">
+        <div class="month-nav">
+          <button type="button" id="prevMonth" aria-label="Previous month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <span class="month-label" id="monthLabel"></span>
+          <button type="button" id="nextMonth" aria-label="Next month"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <button id="todayBtn" class="today-btn" type="button">Today</button>
+      </div>
+
+      <div class="calendar-grid" id="calendarGrid"></div>
+      </div>
+    </details>
+
+    <div id="detailPanel"></div>
+  </main>
 
   <script src="../roster/roster-logic.js"></script>
   <script src="calendar.js"></script>
+  <script src="../../assets/js/tabbar.js"></script>
 </body>
 </html>

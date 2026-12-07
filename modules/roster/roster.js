@@ -1,6 +1,8 @@
 /* ============================================================
-   Cleaning Roster — month grid renderer.
-   Relies on window.RosterLogic (roster-logic.js).
+   Cleaning Roster page: today's status, a week list (default on
+   phones) or month grid, leave/TDY, tasks, notes and rooms.
+   Relies on window.RosterLogic (roster-logic.js) and window.MyRoom
+   (assets/js/myroom-store.js) to highlight the viewer's own room.
    ============================================================ */
 
 (function () {
@@ -23,6 +25,11 @@
   let unavailabilityIndex = new Map();
   let viewYear = null;
   let viewMonth = null; // 0-indexed
+  let weekStart = null; // "YYYY-MM-DD", the Monday of the week shown
+  // Week list on phones, month grid on wider screens; the toggle
+  // switches between them.
+  let viewMode = window.matchMedia("(max-width: 700px)").matches ? "week" : "month";
+  const myRoom = window.MyRoom ? window.MyRoom.get() : "";
 
   const grid = document.getElementById("calendarGrid");
   const monthLabel = document.getElementById("monthLabel");
@@ -33,7 +40,12 @@
   const missedWrap = document.getElementById("missedWrap");
   const missedList = document.getElementById("missedList");
   const missedSummary = document.getElementById("missedSummary");
-  const reportLinkWrap = document.getElementById("reportLinkWrap");
+  const weekList = document.getElementById("weekList");
+  const monthCard = document.getElementById("monthCard");
+  const viewWeekBtn = document.getElementById("viewWeek");
+  const viewMonthBtn = document.getElementById("viewMonth");
+  const prevBtn = document.getElementById("prevMonth");
+  const nextBtn = document.getElementById("nextMonth");
   const unavailableList = document.getElementById("unavailableList");
   const reportUnavailableWrap = document.getElementById("reportUnavailableWrap");
 
@@ -43,10 +55,26 @@
     return window.RosterLogic.todayStr(roomsData && roomsData.timezone);
   }
 
+  function addDays(dateStr, n) {
+    const d = window.RosterLogic.parseDateStr(dateStr);
+    d.setUTCDate(d.getUTCDate() + n);
+    return window.RosterLogic.toDateStr(d);
+  }
+
+  // The Monday of the week to show for a date; on weekends that's the
+  // coming Monday, since the weekend itself has no duty.
+  function weekStartFor(dateStr) {
+    const dow = window.RosterLogic.parseDateStr(dateStr).getUTCDay(); // 0 = Sun
+    if (dow === 6) return addDays(dateStr, 2);
+    if (dow === 0) return addDays(dateStr, 1);
+    return addDays(dateStr, 1 - dow);
+  }
+
   function jumpToToday() {
     const today = window.RosterLogic.parseDateStr(todayStr());
     viewYear = today.getUTCFullYear();
     viewMonth = today.getUTCMonth();
+    weekStart = weekStartFor(todayStr());
   }
 
   // "Floor 1" -> "1F". Falls back to the first letter of the name
@@ -140,16 +168,17 @@
             const row = document.createElement("div");
             row.className =
               `room-assignment floor-${(i % 3) + 1}` +
-              (unavailable ? " is-unavailable" : completion ? " is-done" : "");
+              (unavailable ? " is-unavailable" : completion ? " is-done" : "") +
+              (a.room && a.room === myRoom ? " is-you" : "");
             if (unavailable) {
-              row.title = `${a.floor} — Room ${a.room} — reported unavailable (leave/TDY) ${formatDateShort(unavailable.startDate)}–${formatDateShort(unavailable.endDate)}, can't complete duty`;
+              row.title = `${a.floor}, Room ${a.room}: away on leave or TDY ${formatDateShort(unavailable.startDate)} to ${formatDateShort(unavailable.endDate)}`;
             } else {
               row.title = completion
-                ? `${a.floor} — Room ${a.room} — ` +
+                ? `${a.floor}, Room ${a.room}: ` +
                   (completion.madeUpOn
                     ? `made up on ${formatDayShort(completion.madeUpOn)}`
                     : `marked done at ${formatTime(completion.timestamp)}`)
-                : `${a.floor}${a.room ? " — Room " + a.room : " — no assignment"}`;
+                : `${a.floor}${a.room ? ", Room " + a.room : ": no assignment"}`;
             }
 
             const tag = document.createElement("span");
@@ -165,7 +194,7 @@
             if (unavailable) {
               const flag = document.createElement("span");
               flag.className = "unavailable-flag";
-              flag.textContent = "🧳";
+              flag.textContent = "away";
               row.appendChild(flag);
             } else if (completion) {
               const check = document.createElement("span");
@@ -193,6 +222,89 @@
     }
   }
 
+  // "Dec 7 to 11" / "Dec 28 to Jan 1"
+  function weekLabel(startStr) {
+    const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const a = window.RosterLogic.parseDateStr(startStr);
+    const b = window.RosterLogic.parseDateStr(addDays(startStr, 4));
+    const end = a.getUTCMonth() === b.getUTCMonth() ? b.getUTCDate() : `${mon[b.getUTCMonth()]} ${b.getUTCDate()}`;
+    return `${mon[a.getUTCMonth()]} ${a.getUTCDate()} to ${end}`;
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  // One row per weekday: the day, what gets cleaned, and a big room
+  // chip per floor (Floor 1, 2, 3 left to right) showing its status.
+  function renderWeek() {
+    weekList.innerHTML = "";
+    const todayString = todayStr();
+    for (let i = 0; i < 5; i++) {
+      const dateStr = addDays(weekStart, i);
+      const d = window.RosterLogic.parseDateStr(dateStr);
+      const li = el("li", "week-day" + (dateStr === todayString ? " is-today" : ""));
+
+      const head = el("div", "week-day-head");
+      const when = el("div", "week-day-when");
+      when.appendChild(el("span", "week-day-name placard", DOW_LABELS[d.getUTCDay()]));
+      when.appendChild(el("span", "week-day-date", formatDayShort(dateStr).split(", ")[1]));
+      if (dateStr === todayString) when.appendChild(el("span", "week-day-badge", "Today"));
+      head.appendChild(when);
+      li.appendChild(head);
+
+      const tasks = (tasksData.tasks[WEEKDAY_NAMES[i]] || []);
+      if (tasks.length) li.appendChild(el("p", "week-day-tasks", tasks.join(", ")));
+
+      const assignments = window.RosterLogic.getAssignmentsForDate(dateStr, roomsData, scheduleData);
+      if (!assignments.some((a) => a.room)) {
+        const beyond = window.RosterLogic.isBeyondSchedule(dateStr, scheduleData);
+        li.appendChild(el("p", "empty-state", beyond ? "Not posted yet" : "Rotation hasn't started"));
+      } else {
+        const chips = el("div", "week-day-rooms");
+        assignments.forEach((a) => {
+          const chip = el("span", "room-chip placard");
+          if (!a.room) {
+            chip.textContent = "—";
+            chips.appendChild(chip);
+            return;
+          }
+          const done = window.RosterLogic.getCompletion(completionsIndex, a.room, dateStr);
+          const away = window.RosterLogic.getUnavailability(unavailabilityIndex, a.room, dateStr);
+          let status = "";
+          if (away) { chip.classList.add("is-away"); status = ", away"; }
+          else if (done) { chip.classList.add("is-done"); status = ", done"; }
+          if (a.room === myRoom) { chip.classList.add("is-you"); status += ", your room"; }
+          if (done && !away) chip.appendChild(el("span", "chip-check", "\u2713"));
+          chip.appendChild(document.createTextNode(a.room));
+          chip.setAttribute("aria-label", `${a.floor}, Room ${a.room}${status}`);
+          chips.appendChild(chip);
+        });
+        li.appendChild(chips);
+      }
+      weekList.appendChild(li);
+    }
+  }
+
+  function renderView() {
+    const week = viewMode === "week";
+    weekList.hidden = !week;
+    monthCard.hidden = week;
+    viewWeekBtn.setAttribute("aria-pressed", String(week));
+    viewMonthBtn.setAttribute("aria-pressed", String(!week));
+    prevBtn.setAttribute("aria-label", week ? "Previous week" : "Previous month");
+    nextBtn.setAttribute("aria-label", week ? "Next week" : "Next month");
+    if (week) {
+      monthLabel.textContent = weekLabel(weekStart);
+      renderWeek();
+    } else {
+      renderCalendar();
+    }
+  }
+
   function renderFloors() {
     floorColumns.innerHTML = "";
     const todayString = todayStr();
@@ -211,11 +323,11 @@
         const unavailable = window.RosterLogic.getUnavailability(unavailabilityIndex, room, todayString);
         const li = document.createElement("li");
         if (unavailable) {
-          li.textContent = `Room ${room} — unavailable through ${formatDateShort(unavailable.endDate)}`;
+          li.textContent = `Room ${room}, away through ${formatDateShort(unavailable.endDate)}`;
           li.className = "is-unavailable";
-          li.title = `Reported unavailable (leave/TDY) ${formatDateShort(unavailable.startDate)}–${formatDateShort(unavailable.endDate)}`;
+          li.title = `Away on leave or TDY ${formatDateShort(unavailable.startDate)} to ${formatDateShort(unavailable.endDate)}`;
         } else {
-          li.textContent = room === todayRoom ? `Room ${room} — on duty today` : `Room ${room}`;
+          li.textContent = room === todayRoom ? `Room ${room}, on duty today` : `Room ${room}`;
           if (room === todayRoom) li.className = "assigned-today";
         }
         ul.appendChild(li);
@@ -261,24 +373,24 @@
     const anyAssigned = assignments.some((a) => a.room);
 
     if (!anyAssigned) {
-      todayStatusList.innerHTML = `<li class="empty-state">No duty today — weekend, or rotation hasn't started yet.</li>`;
+      todayStatusList.innerHTML = `<li class="empty-state">No cleaning duty today.</li>`;
     }
 
     assignments.forEach((a) => {
       if (!a.room) return;
       const completion = window.RosterLogic.getCompletion(completionsIndex, a.room, todayString);
       const unavailable = window.RosterLogic.getUnavailability(unavailabilityIndex, a.room, todayString);
-      const label = `${a.floor} — Room ${a.room}:`;
+      const label = `${a.floor}, Room ${a.room}${a.room === myRoom ? " (you)" : ""}:`;
       if (unavailable) {
         todayStatusList.appendChild(statusRow(
           "today-status-row is-unavailable", label,
-          `🧳 Unavailable (leave/TDY through ${formatDateShort(unavailable.endDate)}) — can't complete duty`));
+          `Away on leave or TDY through ${formatDateShort(unavailable.endDate)}`));
       } else if (completion) {
         todayStatusList.appendChild(statusRow(
           "today-status-row is-done", label, `✓ Done at ${formatTime(completion.timestamp)}`));
       } else {
         todayStatusList.appendChild(statusRow(
-          "today-status-row is-pending", label, "Not yet marked done",
+          "today-status-row is-pending", label, "Not done yet",
           markDoneLink(a.floor, todayString, "Mark done")));
       }
     });
@@ -297,24 +409,15 @@
     missedList.innerHTML = "";
     missed.forEach((m) => {
       missedList.appendChild(statusRow(
-        "today-status-row is-missed", `${formatDayShort(m.date)} — ${m.floor}, Room ${m.room}:`,
+        "today-status-row is-missed", `${formatDayShort(m.date)}, ${m.floor}, Room ${m.room}:`,
         "not reported", markDoneLink(m.floor, m.date, "Report made up")));
     });
-  }
-
-  function renderReportLink(formUrl) {
-    if (!reportLinkWrap) return;
-    if (formUrl) {
-      reportLinkWrap.innerHTML = `<a class="report-duty-btn" href="${formUrl}" target="_blank" rel="noopener">Report your floor's duty as complete &rarr;</a>`;
-    } else {
-      reportLinkWrap.innerHTML = "";
-    }
   }
 
   function renderUnavailableReportLink(formUrl) {
     if (!reportUnavailableWrap) return;
     if (formUrl) {
-      reportUnavailableWrap.innerHTML = `<a class="report-unavailable-btn" href="${formUrl}" target="_blank" rel="noopener">Report leave/TDY unavailability &rarr;</a>`;
+      reportUnavailableWrap.innerHTML = `<a class="report-unavailable-btn" href="${formUrl}" target="_blank" rel="noopener">Report leave or TDY</a>`;
     } else {
       reportUnavailableWrap.innerHTML = "";
     }
@@ -326,7 +429,7 @@
     const upcoming = window.RosterLogic.getUpcomingUnavailability(unavailabilityData, todayString);
 
     if (upcoming.length === 0) {
-      unavailableList.innerHTML = `<li class="empty-state">No reported leave/TDY currently affecting the roster.</li>`;
+      unavailableList.innerHTML = `<li class="empty-state">Nobody has reported leave or TDY.</li>`;
       return;
     }
 
@@ -334,8 +437,8 @@
       .map((u) => {
         const isNow = u.startDate <= todayString;
         const status = isNow ? "Away now" : "Upcoming";
-        const noteHtml = u.note ? ` — <span class="unavailable-note">${escapeHtml(u.note)}</span>` : "";
-        return `<li class="unavailable-row${isNow ? " is-now" : ""}"><strong>${u.floor} — Room ${u.room}:</strong> ${status}, ${formatDateShort(u.startDate)}–${formatDateShort(u.endDate)}${noteHtml}</li>`;
+        const noteHtml = u.note ? ` <span class="unavailable-note">(${escapeHtml(u.note)})</span>` : "";
+        return `<li class="unavailable-row${isNow ? " is-now" : ""}"><strong>${escapeHtml(u.floor)}, Room ${escapeHtml(u.room)}:</strong> ${status}, ${formatDateShort(u.startDate)} to ${formatDateShort(u.endDate)}${noteHtml}</li>`;
       })
       .join("");
   }
@@ -368,21 +471,40 @@
     });
   }
 
-  document.getElementById("prevMonth").addEventListener("click", () => {
-    viewMonth -= 1;
-    if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
-    renderCalendar();
-  });
+  function step(direction) {
+    if (viewMode === "week") {
+      weekStart = addDays(weekStart, 7 * direction);
+    } else {
+      viewMonth += direction;
+      if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
+      if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
+    }
+    renderView();
+  }
 
-  document.getElementById("nextMonth").addEventListener("click", () => {
-    viewMonth += 1;
-    if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
-    renderCalendar();
-  });
+  prevBtn.addEventListener("click", () => step(-1));
+  nextBtn.addEventListener("click", () => step(1));
 
   document.getElementById("todayBtn").addEventListener("click", () => {
     jumpToToday();
-    renderCalendar();
+    renderView();
+  });
+
+  viewWeekBtn.addEventListener("click", () => {
+    viewMode = "week";
+    // Keep looking at the same stretch of time when switching.
+    if (weekStart.slice(0, 7) !== `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`) {
+      weekStart = weekStartFor(`${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-01`);
+    }
+    renderView();
+  });
+
+  viewMonthBtn.addEventListener("click", () => {
+    viewMode = "month";
+    const d = window.RosterLogic.parseDateStr(weekStart);
+    viewYear = d.getUTCFullYear();
+    viewMonth = d.getUTCMonth();
+    renderView();
   });
 
   Promise.all([
@@ -403,16 +525,16 @@
       completionsIndex = window.RosterLogic.buildCompletionsIndex(completions);
       unavailabilityData = unavailability;
       unavailabilityIndex = window.RosterLogic.buildUnavailabilityIndex(unavailability);
-      renderReportLink(completions.formUrl);
       renderUnavailableReportLink(unavailability.formUrl);
       renderTodayStatus();
       renderUnavailable();
-      renderCalendar();
+      renderView();
       renderFloors();
       renderTasks();
       renderNotes();
     })
     .catch((err) => {
-      grid.innerHTML = `<p class="empty-state">Couldn't load roster data (${err.message}). If you're viewing this file directly from disk, serve it with a local web server instead — see the README.</p>`;
+      // Serving from disk (file://) also lands here; see the README.
+      todayStatusList.innerHTML = `<li class="empty-state">Couldn't load the roster (${escapeHtml(err.message)}). Check your connection and reload.</li>`;
     });
 })();

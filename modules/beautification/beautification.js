@@ -35,11 +35,13 @@
     return div.innerHTML;
   }
 
+  const myRoom = window.MyRoom ? window.MyRoom.get() : "";
+
   function roomPills(rooms) {
     return rooms
       .slice()
       .sort()
-      .map((r) => `<span class="beaut-room-pill">${escapeHtml(r)}</span>`)
+      .map((r) => `<span class="beaut-room-pill${r === myRoom ? " is-you" : ""}">${escapeHtml(r)}</span>`)
       .join("");
   }
 
@@ -55,6 +57,17 @@
       nextTimeEl.textContent = `Starts at ${window.BeautificationLogic.formatTime(config.startTime)}`;
       nextRoomsEl.innerHTML = roomPills(next.rooms);
 
+      if (myRoom) {
+        const youEl = document.getElementById("beautYou");
+        const mine = schedule.find((d) => d.rooms.indexOf(myRoom) !== -1);
+        youEl.textContent = mine === next
+          ? `Room ${myRoom} is picked. Report at the start time.`
+          : mine
+            ? `Room ${myRoom} isn't picked this time. You're up ${formatLongDate(mine.date)}.`
+            : `Room ${myRoom} isn't in the next ${schedule.length} draws.`;
+        youEl.hidden = false;
+      }
+
       scheduleEl.innerHTML = schedule
         .slice(1)
         .map(
@@ -68,6 +81,7 @@
     })
     .catch((err) => {
       nextDateEl.textContent = "Unavailable";
-      scheduleEl.innerHTML = `<li class="empty-state">Couldn't load the schedule (${err.message}). If you're viewing this file directly from disk, serve it with a local web server instead — see the README.</li>`;
+      // Serving from disk (file://) also lands here; see the README.
+      scheduleEl.innerHTML = `<li class="empty-state">Couldn't load the schedule (${escapeHtml(err.message)}). Check your connection and reload.</li>`;
     });
 })();

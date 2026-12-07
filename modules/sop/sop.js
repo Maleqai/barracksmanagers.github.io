@@ -12,7 +12,8 @@
   const searchHint = document.getElementById("sopSearchHint");
   const resultsList = document.getElementById("sopResults");
   const outline = document.getElementById("sopOutline");
-  const titleEl = document.getElementById("sopTitle");
+  const browse = document.getElementById("sopBrowse");
+  const topics = document.getElementById("sopTopics");
   const sourceDocEl = document.getElementById("sopSourceDoc");
 
   // Flat search index: one entry per searchable chunk (a section's intro
@@ -74,6 +75,31 @@
     return wrap;
   }
 
+  // Wraps a top-level section in a collapsed <details> so the page opens
+  // as a short list of section names instead of the whole SOP at once.
+  // The section keeps its id so search results can still jump to it.
+  function fold(title, contentEl) {
+    const details = document.createElement("details");
+    details.className = "fold";
+    const summary = document.createElement("summary");
+    summary.textContent = title;
+    details.appendChild(summary);
+    const body = document.createElement("div");
+    body.className = "fold-body";
+    body.appendChild(contentEl);
+    details.appendChild(body);
+    return details;
+  }
+
+  // A top-level section's heading moves into the fold's summary, so the
+  // body would repeat it; hide the inner copy from view (but keep it for
+  // screen readers inside the opened section).
+  function foldSection(sectionEl, title) {
+    const h = sectionEl.querySelector(".sop-heading");
+    if (h) h.classList.add("visually-hidden");
+    return fold(title, sectionEl);
+  }
+
   function renderBuildings(buildings) {
     if (!buildings || !buildings.list || !buildings.list.length) return null;
 
@@ -83,7 +109,7 @@
 
     const h = document.createElement("h3");
     h.className = "sop-heading";
-    h.textContent = "Annex B/D — Barracks Buildings by Unit";
+    h.textContent = "Annex B/D: Barracks buildings by unit";
     wrap.appendChild(h);
 
     if (buildings.note) {
@@ -154,7 +180,7 @@
       resultsList.hidden = true;
       resultsList.innerHTML = "";
       searchHint.textContent = "";
-      document.getElementById("sopOutlineCard").style.display = "";
+      browse.hidden = false;
       return;
     }
 
@@ -164,12 +190,12 @@
     });
 
     resultsList.hidden = false;
-    document.getElementById("sopOutlineCard").style.display = "none";
+    browse.hidden = true;
 
     if (matches.length === 0) {
       searchHint.textContent = "";
-      resultsList.innerHTML = `<li class="empty-state">No matches for "${escapeHtml(query)}". Try a different keyword, or browse the full text below.</li>`;
-      document.getElementById("sopOutlineCard").style.display = "";
+      resultsList.innerHTML = `<li class="empty-state">Nothing matches "${escapeHtml(query)}". Try one word, like "guest" or "quiet", or browse the sections below.</li>`;
+      browse.hidden = false;
       return;
     }
 
@@ -193,8 +219,10 @@
     if (!link) return;
     e.preventDefault();
     const target = document.getElementById(link.dataset.anchor);
-    document.getElementById("sopOutlineCard").style.display = "";
+    browse.hidden = false;
     if (target) {
+      const parentFold = target.closest("details");
+      if (parentFold) parentFold.open = true;
       target.classList.add("sop-flash");
       target.scrollIntoView({ behavior: "smooth", block: "start" });
       setTimeout(() => target.classList.remove("sop-flash"), 1600);
@@ -203,10 +231,17 @@
 
   searchInput.addEventListener("input", () => runSearch(searchInput.value));
 
+  topics.addEventListener("click", (e) => {
+    const chip = e.target.closest(".topic-chip");
+    if (!chip) return;
+    searchInput.value = chip.textContent.toLowerCase();
+    runSearch(searchInput.value);
+    searchInput.scrollIntoView({ block: "start" });
+  });
+
   fetch("sop.json")
     .then((r) => r.json())
     .then((data) => {
-      titleEl.textContent = data.title || "Barracks SOP";
       sourceDocEl.textContent = data.sourceDoc || "";
 
       outline.innerHTML = "";
@@ -229,17 +264,18 @@
           searchIndex.push({ anchor: "sop-references", breadcrumb: "References", text: ref });
         });
         refWrap.appendChild(ul);
-        outline.appendChild(refWrap);
+        outline.appendChild(foldSection(refWrap, "1. References"));
       }
 
       (data.sections || []).forEach((section) => {
-        outline.appendChild(renderNode(section, 1, ""));
+        outline.appendChild(foldSection(renderNode(section, 1, ""), section.heading));
       });
 
       const buildingsEl = renderBuildings(data.buildings);
-      if (buildingsEl) outline.appendChild(buildingsEl);
+      if (buildingsEl) outline.appendChild(foldSection(buildingsEl, "Annex B/D: Barracks buildings by unit"));
     })
     .catch((err) => {
-      outline.innerHTML = `<p class="empty-state">Couldn't load the SOP (${err.message}). If you're viewing this file directly from disk, serve it with a local web server instead — see the README.</p>`;
+      // Serving from disk (file://) also lands here; see the README.
+      outline.innerHTML = `<p class="empty-state">Couldn't load the SOP (${escapeHtml(err.message)}). Check your connection and reload.</p>`;
     });
 })();

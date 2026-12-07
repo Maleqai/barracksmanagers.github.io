@@ -9,8 +9,11 @@ existing modules. Each module is self-contained folder under `modules/`.
 2. **Add an `index.html`** in that folder. Copy the structure from
    `modules/roster/index.html` or `modules/calendar/index.html` as a
    starting point — link the shared stylesheet with
-   `<link rel="stylesheet" href="../../assets/css/style.css" />` and add a
-   `<a href="../../index.html">` link back to the dashboard.
+   `<link rel="stylesheet" href="../../assets/css/style.css" />` (plus the
+   Archivo font `<link>` tags above it), and load the shared bottom tab bar
+   with `<script src="../../assets/js/tabbar.js"></script>` just before
+   `</body>`. To give the module its own tab, add it to `TABS` in
+   `assets/js/tabbar.js` (keep the bar to 5 tabs).
 3. **Add any data or logic files your module needs** inside its own folder
    (e.g. a `.json` file for editable data, a `.js` file for behavior). Keep
    them scoped to the module — don't reach into another module's files.
@@ -52,6 +55,14 @@ existing modules. Each module is self-contained folder under `modules/`.
   `assets/css/style.css` (`.card`, `.section-title`, `.month-nav`,
   `.calendar-grid`, `.day-cell`, `.event-list`, etc.) rather than
   introducing a new style system per module.
+- **Resident pages are for residents.** Notes about which data file to
+  edit belong in the README or `data/README.md`, not in a page footer or
+  an empty-state message.
+- **Colors carry one meaning each** (see the comment at the top of
+  `style.css`): high-vis yellow (`--signal`) only for "your room" and the
+  page's main action, green for done, slate blue for away. Pair every
+  status color with text or an icon, and keep tap targets at least 44 px
+  (`--tap`).
 - **Dates as `YYYY-MM-DD` strings**, parsed as UTC, so day-of-week
   calculations don't shift based on the viewer's timezone (see
   `modules/roster/roster-logic.js` for the pattern).

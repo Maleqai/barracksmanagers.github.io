@@ -3,32 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>My Room — Barracks Manager Automation</title>
+  <title>My room — Barracks Manager Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" />
   <link rel="stylesheet" href="../../assets/css/style.css" />
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
       <div>
-        <h1>🚪 My Room</h1>
+        <h1>My room</h1>
         <p class="tagline">Your next duties, all in one place</p>
       </div>
-      <nav><a href="../../index.html">Dashboard</a></nav>
     </div>
   </header>
 
   <main>
-    <a class="back-link" href="../../index.html">&larr; Back to dashboard</a>
 
     <form class="card myroom-picker" id="roomForm">
       <label for="roomInput">Your room number</label>
       <div class="myroom-picker-row">
-        <input id="roomInput" name="room" type="text" inputmode="numeric" autocomplete="off" list="roomOptions" placeholder="e.g. 212" required />
+        <input id="roomInput" name="room" type="text" inputmode="numeric" autocomplete="off" list="roomOptions" placeholder="Room number" required />
         <datalist id="roomOptions"></datalist>
         <button type="submit" class="mark-done-btn">Show my duties</button>
       </div>
       <p class="hint" id="roomError" hidden></p>
-      <p class="hint">Saved on this device only, so next time it opens straight to your room.</p>
+      <p class="hint">Saved on this phone only, so next time it opens straight to your room.</p>
     </form>
 
     <div id="roomView" hidden>
@@ -54,19 +55,17 @@
       </div>
 
       <div class="card myroom-card">
-        <h2 class="section-title">Leave/TDY</h2>
+        <h2 class="section-title">Leave or TDY</h2>
         <ul class="today-status-list" id="leaveList"></ul>
         <div id="leaveReport"></div>
       </div>
     </div>
   </main>
 
-  <footer class="site-footer">
-    <p>Tip: bookmark this page, or open <code>modules/myroom/?room=212</code> (with your room) to jump straight to your duties.</p>
-  </footer>
-
+  <script src="../../assets/js/myroom-store.js"></script>
   <script src="../roster/roster-logic.js"></script>
   <script src="../beautification/beautification-logic.js"></script>
   <script src="myroom.js"></script>
+  <script src="../../assets/js/tabbar.js"></script>
 </body>
 </html>

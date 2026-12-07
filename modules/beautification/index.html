@@ -4,41 +4,48 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Area Beautification — Barracks Manager Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" />
   <link rel="stylesheet" href="../../assets/css/style.css" />
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
       <div>
-        <h1>🌱 Area Beautification</h1>
-        <p class="tagline">Every 2 weeks — 5 rooms picked, everyone takes a turn before anyone repeats</p>
+        <h1>Area beautification</h1>
+        <p class="tagline">Five rooms every two weeks. Everyone takes a turn before anyone repeats.</p>
       </div>
-      <nav><a href="../../index.html">Dashboard</a></nav>
     </div>
   </header>
 
   <main>
-    <a class="back-link" href="../../index.html">&larr; Back to dashboard</a>
-
-    <div class="card" style="margin-bottom:1.5rem;">
+    <div class="card stack-gap">
       <h2 class="section-title">Next area beautification</h2>
       <p class="value" id="beautNextDate">Loading…</p>
       <p class="sub" id="beautNextTime"></p>
       <div class="beaut-room-pills" id="beautNextRooms"></div>
+      <p class="hint" id="beautYou" hidden></p>
     </div>
 
     <div class="card">
       <h2 class="section-title">Upcoming schedule</h2>
       <ul class="beaut-schedule-list" id="beautSchedule"></ul>
     </div>
+
+    <details class="fold top-gap">
+      <summary>How rooms are picked</summary>
+      <div class="fold-body">
+        <p class="empty-state">Rooms are drawn at random, like names from a hat. Every room is picked once before any room is picked a second time, and no room is picked twice in a row. A room on reported leave or TDY that day sits the draw out and stays in the hat. Past draws never change; upcoming draws can change if the room list or leave reports change.</p>
+      </div>
+    </details>
   </main>
 
-  <footer class="site-footer">
-    <p>Rooms are drawn at random like names from a hat: every room is picked once before anyone is picked a second time, nobody is picked twice in a row, and a room on reported leave/TDY that day sits that draw out and stays in the hat. Past draws never change. Upcoming draws can still change if the room list or leave/TDY reports change. Generated from <code>data/beautification-config.json</code> and the room list in <code>data/roster.csv</code>.</p>
-  </footer>
 
+  <script src="../../assets/js/myroom-store.js"></script>
   <script src="../roster/roster-logic.js"></script>
   <script src="beautification-logic.js"></script>
   <script src="beautification.js"></script>
+  <script src="../../assets/js/tabbar.js"></script>
 </body>
 </html>

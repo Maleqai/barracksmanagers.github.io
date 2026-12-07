@@ -4,47 +4,50 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Barracks Manager Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" />
   <link rel="stylesheet" href="assets/css/style.css" />
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <div>
-        <h1>🪖 Barracks Manager Automation</h1>
-        <p class="tagline">A growing set of tools to automate barracks manager tasks</p>
-      </div>
+      <h1>Today</h1>
+      <p class="tagline" id="todayDate">&nbsp;</p>
     </div>
   </header>
 
-  <main>
-    <div class="today-grid" id="todayGrid">
-      <div class="card today-card">
-        <p class="label">Today's cleaning duty</p>
-        <ul class="duty-summary" id="todayDuty"><li>Loading…</li></ul>
-      </div>
-      <div class="card today-card">
-        <p class="label">Next event</p>
-        <p class="value" id="nextEventTitle">Loading…</p>
-        <p class="sub" id="nextEventSub"></p>
-      </div>
-      <div class="card today-card">
-        <p class="label">Next area beautification</p>
-        <p class="value" id="beautDate">Loading…</p>
-        <p class="sub" id="beautSub"></p>
-        <div class="beaut-mini-pills" id="beautRooms"></div>
-      </div>
-    </div>
+  <main class="home">
+    <section class="duty-hero" id="dutyHero" aria-live="polite">
+      <div class="duty-hero-body"><p class="duty-hero-kicker">Loading your duty…</p></div>
+    </section>
 
-    <h2 class="section-title">Modules</h2>
+    <section class="card stack-gap">
+      <h2 class="section-title" id="onDutyTitle">On duty today</h2>
+      <ul class="duty-summary" id="todayDuty"><li>Loading…</li></ul>
+    </section>
+
+    <section class="card stack-gap">
+      <h2 class="section-title">Area beautification</h2>
+      <p class="value" id="beautDate">Loading…</p>
+      <div class="beaut-mini-pills" id="beautRooms"></div>
+      <p class="sub" id="beautSub"></p>
+    </section>
+
+    <section class="card stack-gap">
+      <h2 class="section-title">Next event</h2>
+      <p class="value" id="nextEventTitle">Loading…</p>
+      <p class="sub" id="nextEventSub"></p>
+    </section>
+
+    <h2 class="subhead">All tools</h2>
     <div class="module-grid" id="moduleGrid"></div>
   </main>
 
-  <footer class="site-footer">
-    <p>Built to grow — see <a href="CONTRIBUTING.md">CONTRIBUTING.md</a> for how to add a new module.</p>
-  </footer>
-
+  <script src="assets/js/myroom-store.js"></script>
   <script src="modules/roster/roster-logic.js"></script>
   <script src="modules/beautification/beautification-logic.js"></script>
   <script src="assets/js/dashboard.js"></script>
+  <script src="assets/js/tabbar.js"></script>
 </body>
 </html>

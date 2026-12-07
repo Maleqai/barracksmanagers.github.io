@@ -136,7 +136,7 @@
       .slice(0, 8);
 
     if (upcoming.length === 0) {
-      upcomingList.innerHTML = `<li class="empty-state">No upcoming events. Add some in modules/calendar/events.json.</li>`;
+      upcomingList.innerHTML = `<li class="empty-state">Nothing scheduled. Inspections, drills and meetings show up here once they're posted.</li>`;
       return;
     }
 
@@ -184,10 +184,15 @@
       barracksTimeZone = timeZone;
       jumpToToday();
       events = data;
+      // With nothing coming up, the month grid is just empty boxes, so
+      // start it folded away (residents can still open it).
+      const today = todayStr();
+      document.getElementById("monthSection").open = events.some((e) => e.date >= today);
       renderCalendar();
       renderUpcoming();
     })
     .catch((err) => {
-      grid.innerHTML = `<p class="empty-state">Couldn't load events.json (${err.message}). If you're viewing this file directly from disk, serve it with a local web server instead — see the README.</p>`;
+      // Serving from disk (file://) also lands here; see the README.
+      upcomingList.innerHTML = `<li class="empty-state">Couldn't load events (${escapeHtml(err.message)}). Check your connection and reload.</li>`;
     });
 })();

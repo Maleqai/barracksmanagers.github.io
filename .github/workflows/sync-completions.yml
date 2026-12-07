@@ -17,7 +17,7 @@ on:
     branches: [main]
     paths:
       - "data/completions-config.json"
-      - "modules/roster/rooms.json"
+      - "modules/roster/schedule.json"
       - "scripts/sync_completions.py"
   workflow_dispatch: {}
 

@@ -1,6 +1,6 @@
 name: Sync data (CSV -> site JSON)
 
-# Whenever the CSV/config files in data/ change, regenerate the JSON files
+# Whenever the CSV/config files in data/ change (and once a day), regenerate the JSON files
 # the site actually reads and commit them back. This means updating the
 # roster or calendar is just: edit/upload a CSV in data/, commit -- no
 # hand-editing of JSON required.
@@ -14,6 +14,12 @@ on:
     paths:
       - "data/**"
       - "scripts/build_data.py"
+      - "scripts/build_schedules.py"
+  schedule:
+    # Daily at 09:00 UTC (4-5 AM Eastern): freezes the days that just
+    # passed and extends the roster schedule into next month. Commits
+    # only when something actually changed.
+    - cron: "0 9 * * *"
   workflow_dispatch: {}
 
 permissions:
@@ -39,6 +45,9 @@ jobs:
 
       - name: Build JSON from CSV data
         run: python3 scripts/build_data.py
+
+      - name: Generate roster schedule and beautification draws
+        run: python3 scripts/build_schedules.py
 
       - name: Commit and push if anything changed
         run: |

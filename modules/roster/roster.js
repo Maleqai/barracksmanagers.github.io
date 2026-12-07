@@ -14,6 +14,7 @@
   ];
 
   let roomsData = null;
+  let scheduleData = null;
   let tasksData = null;
   let notesData = null;
   let completionsIndex = new Map();
@@ -114,7 +115,7 @@
       cell.appendChild(num);
 
       if (!isWeekend) {
-        const assignments = window.RosterLogic.getAssignmentsForDate(dateStr, roomsData);
+        const assignments = window.RosterLogic.getAssignmentsForDate(dateStr, roomsData, scheduleData);
         const anyAssigned = assignments.some((a) => a.room);
 
         if (anyAssigned) {
@@ -162,10 +163,13 @@
           });
           cell.appendChild(list);
         } else {
+          const beyond = window.RosterLogic.isBeyondSchedule(dateStr, scheduleData);
           const note = document.createElement("div");
           note.className = "event-title-mini";
-          note.textContent = "Not started";
-          note.title = "Rotation hasn't started yet";
+          note.textContent = beyond ? "Not posted yet" : "Not started";
+          note.title = beyond
+            ? "The schedule is posted through the end of next month"
+            : "Rotation hasn't started yet";
           cell.appendChild(note);
         }
       }
@@ -177,7 +181,7 @@
   function renderFloors() {
     floorColumns.innerHTML = "";
     const todayString = todayStr();
-    const todayAssignments = window.RosterLogic.getAssignmentsForDate(todayString, roomsData);
+    const todayAssignments = window.RosterLogic.getAssignmentsForDate(todayString, roomsData, scheduleData);
 
     roomsData.floors.forEach((floor) => {
       const todayRoom = (todayAssignments.find((a) => a.floor === floor.name) || {}).room;
@@ -210,7 +214,7 @@
     if (!todayStatusList) return;
     todayStatusList.innerHTML = "";
     const todayString = todayStr();
-    const assignments = window.RosterLogic.getAssignmentsForDate(todayString, roomsData);
+    const assignments = window.RosterLogic.getAssignmentsForDate(todayString, roomsData, scheduleData);
     const anyAssigned = assignments.some((a) => a.room);
 
     if (!anyAssigned) {
@@ -320,13 +324,15 @@
 
   Promise.all([
     fetch("rooms.json", { cache: "no-store" }).then((r) => r.json()),
+    fetch("schedule.json", { cache: "no-store" }).then((r) => r.json()),
     fetch("tasks.json", { cache: "no-store" }).then((r) => r.json()),
     fetch("notes.json", { cache: "no-store" }).then((r) => r.json()),
     fetch("completions.json", { cache: "no-store" }).then((r) => r.json()),
     fetch("unavailability.json", { cache: "no-store" }).then((r) => r.json()),
   ])
-    .then(([rooms, tasks, notes, completions, unavailability]) => {
+    .then(([rooms, schedule, tasks, notes, completions, unavailability]) => {
       roomsData = rooms;
+      scheduleData = schedule;
       jumpToToday();
       tasksData = tasks;
       notesData = notes;

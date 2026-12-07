@@ -46,15 +46,16 @@
   function renderTodayRoom() {
     return Promise.all([
       fetch("modules/roster/rooms.json", { cache: "no-store" }).then((r) => r.json()),
+      fetch("modules/roster/schedule.json", { cache: "no-store" }).then((r) => r.json()),
       fetch("modules/roster/completions.json", { cache: "no-store" }).then((r) => r.json()),
       fetch("modules/roster/unavailability.json", { cache: "no-store" }).then((r) => r.json()),
     ])
-      .then(([rooms, completionsData, unavailabilityData]) => {
+      .then(([rooms, schedule, completionsData, unavailabilityData]) => {
         barracksTimeZone = rooms.timezone || "";
         const list = document.getElementById("todayDuty");
         const today = todayStr();
         const assignments = window.RosterLogic
-          ? window.RosterLogic.getAssignmentsForDate(today, rooms)
+          ? window.RosterLogic.getAssignmentsForDate(today, rooms, schedule)
           : [];
         const assigned = assignments.filter((a) => a.room);
         const completionsIndex = window.RosterLogic
@@ -123,13 +124,14 @@
   }
 
   function renderNextBeautification() {
-    fetch("modules/beautification/config.json", { cache: "no-store" })
+    fetch("modules/beautification/draws.json", { cache: "no-store" })
       .then((r) => r.json())
       .then((config) => {
         const valueEl = document.getElementById("beautDate");
         const subEl = document.getElementById("beautSub");
         const roomsEl = document.getElementById("beautRooms");
         const next = window.BeautificationLogic.getSchedule(config, todayStr(), 1)[0];
+        if (!next) throw new Error("no upcoming draws");
 
         valueEl.textContent = formatShortDate(next.date);
         subEl.textContent = `Starts at ${window.BeautificationLogic.formatTime(config.startTime)}`;

@@ -60,20 +60,6 @@ def parse_date_str(s):
     return datetime(y, m, d, tzinfo=timezone.utc).date()
 
 
-def is_weekday(d):
-    return d.weekday() < 5  # Mon=0 .. Sun=6
-
-
-def weekday_index_since(start, target):
-    count = 0
-    cur = start
-    while cur < target:
-        cur = cur.fromordinal(cur.toordinal() + 1)
-        if is_weekday(cur):
-            count += 1
-    return count
-
-
 def load_rooms():
     path = ROOT / "modules" / "roster" / "rooms.json"
     if not path.exists():
@@ -83,15 +69,21 @@ def load_rooms():
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def assigned_room_for(floor_name, target_date, rooms_data):
-    start = parse_date_str(rooms_data["rotationStart"])
-    if not is_weekday(target_date) or target_date < start:
-        return None
-    floor = next((f for f in rooms_data["floors"] if f["name"] == floor_name), None)
-    if not floor or not floor["rooms"]:
-        return None
-    idx = weekday_index_since(start, target_date)
-    return floor["rooms"][idx % len(floor["rooms"])]
+def load_schedule():
+    """modules/roster/schedule.json (scripts/build_schedules.py): the frozen
+    day-by-day roster, so a past submission is always credited to the room
+    that was actually on duty that day, even after data/roster.csv changes."""
+    path = ROOT / "modules" / "roster" / "schedule.json"
+    if not path.exists():
+        raise SyncError(
+            f"Missing {path.relative_to(ROOT)} -- run scripts/build_data.py and "
+            "scripts/build_schedules.py first."
+        )
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def assigned_room_for(floor_name, target_date, schedule):
+    return schedule["days"].get(target_date.isoformat(), {}).get(floor_name)
 
 
 def parse_timestamp(raw):
@@ -123,7 +115,7 @@ def fetch_csv(url):
     return list(csv.DictReader(io.StringIO(text)))
 
 
-def build_completions(rows, rooms_data):
+def build_completions(rows, rooms_data, schedule):
     if not rows:
         return []
 
@@ -160,7 +152,7 @@ def build_completions(rows, rooms_data):
                 skipped += 1
                 continue
 
-            room = assigned_room_for(floor, submission_date, rooms_data)
+            room = assigned_room_for(floor, submission_date, schedule)
             if room is None:
                 print(
                     f"WARNING: row {i}: {floor} had no duty assigned on {submission_date} "
@@ -239,7 +231,7 @@ def main():
     try:
         rooms_data = load_rooms()
         rows = fetch_csv(url)
-        output["completions"] = build_completions(rows, rooms_data)
+        output["completions"] = build_completions(rows, rooms_data, load_schedule())
     except SyncError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)

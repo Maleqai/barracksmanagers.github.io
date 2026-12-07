@@ -92,7 +92,7 @@ data/                     Editable CSV/JSON data + the sync pipelines' docs
   sop-content.json          Full Barracks SOP text, structured for search
   beautification-config.json  Area beautification schedule (anchor date, interval, room count)
 scripts/
-  build_data.py            Converts data/*.csv,*.json into modules/*/*.json
+  build_data.py            Converts data/*.csv,*.json into modules/*/*.json and site-data/registry.json
   build_schedules.py       Freezes past days; generates roster schedule + beautification draws
   sync_completions.py      Pulls Form responses into completions.json
   sync_unavailability.py   Pulls Form responses into unavailability.json
@@ -107,6 +107,8 @@ docs/
   sync-data.yml            Runs build_data.py + build_schedules.py on push and daily
   sync-completions.yml     Runs sync_completions.py hourly + on push
   sync-unavailability.yml  Runs sync_unavailability.py hourly + on push
+site-data/
+  registry.json            Generated — rooms and vacant/renovation periods every module shares
 modules/
   myroom/
     index.html

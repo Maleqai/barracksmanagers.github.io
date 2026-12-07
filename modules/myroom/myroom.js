@@ -54,6 +54,13 @@
   function renderToday(room, floor, today) {
     const list = document.getElementById("todayList");
     list.innerHTML = "";
+    const outOfService = B.roomStatusOn(data.registry, room, today);
+    if (outOfService) {
+      // Vacant and renovation rooms are left out of cleaning and grounds
+      // rotations (scripts/build_schedules.py), so say why there's no duty.
+      list.appendChild(row("today-status-row is-out-of-service", `${B.roomStatusLabel(outOfService)}:`,
+        "this room has no cleaning or grounds duty while it lasts."));
+    }
     const onDuty = RL.getAssignmentForFloor(today, data.rooms, data.schedule, floor);
     const unavailable = RL.getUnavailability(data.unavailabilityIndex, room, today);
 
@@ -189,10 +196,12 @@
     B.fetchJson("../roster/completions.json"),
     B.fetchJson("../roster/unavailability.json"),
     B.fetchJson("../beautification/draws.json"),
+    // Optional: without it the page just shows no vacant/renovation notice.
+    B.fetchJson(`../../${B.REGISTRY_PATH}`).catch(() => null),
   ])
-    .then(([rooms, schedule, tasks, completions, unavailability, draws]) => {
+    .then(([rooms, schedule, tasks, completions, unavailability, draws, registry]) => {
       data = {
-        rooms, schedule, tasks, completions, unavailability, draws,
+        rooms, schedule, tasks, completions, unavailability, draws, registry,
         completionsIndex: RL.buildCompletionsIndex(completions),
         unavailabilityIndex: RL.buildUnavailabilityIndex(unavailability),
       };

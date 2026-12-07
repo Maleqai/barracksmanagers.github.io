@@ -16,8 +16,14 @@ changed once written. Only future days are (re)generated, continuing each
 floor's rotation from wherever it actually left off. So a room-list edit
 only affects days that haven't happened yet.
 
-Run after scripts/build_data.py (it reads modules/roster/rooms.json and
-modules/beautification/config.json). Run locally with:
+Rooms marked vacant or under renovation (data/room-status.csv, published in
+site-data/registry.json) are skipped on the future days their period
+covers: the floor's rotation moves on to the next room, and the room
+rejoins at its usual place when the period ends. They also sit out grounds
+draws, as rooms on leave/TDY already do.
+
+Run after scripts/build_data.py (it reads modules/roster/rooms.json,
+modules/beautification/config.json and site-data/registry.json). Run locally with:
 
     python3 scripts/build_schedules.py
 
@@ -35,6 +41,7 @@ from lib import ScriptError
 from lib.files import (
     BEAUT_CONFIG_PATH,
     DRAWS_PATH,
+    REGISTRY_PATH,
     ROOMS_PATH,
     SCHEDULE_PATH,
     UNAVAILABILITY_PATH,
@@ -81,13 +88,34 @@ def next_room(rooms, last_room):
     return later[0] if later else rooms[0]
 
 
+def out_of_service_on(room_status, day_str):
+    """Rooms that are vacant or under renovation on day_str. room_status is
+    site-data/registry.json "roomStatus" (an "until" of "" has no end)."""
+    return {
+        p["room"]
+        for p in (room_status or [])
+        if p["from"] <= day_str and (not p.get("until") or day_str <= p["until"])
+    }
+
+
+def next_in_service(rooms, last_room, out):
+    """next_room(), skipping rooms in `out`. None if every room is out."""
+    room = next_room(rooms, last_room) if last_room else rooms[0]
+    for _ in range(len(rooms)):
+        if room not in out:
+            return room
+        room = next_room(rooms, room)
+    return None
+
+
 # ---------------------------------------------------------- cleaning roster
 
 
-def build_cleaning_schedule(rooms_data, existing, today):
+def build_cleaning_schedule(rooms_data, existing, today, room_status=None):
     """Returns {date_str: {floor: room}} for every weekday from rotationStart
     through the end of next month. Days <= today come from `existing`
-    unchanged when present."""
+    unchanged when present. Future days skip rooms that are out of service
+    (room_status); a floor with every room out has no entry that day."""
     start = date.fromisoformat(rooms_data["rotationStart"])
     horizon = end_of_next_month(today)
     floors = rooms_data["floors"]
@@ -114,12 +142,13 @@ def build_cleaning_schedule(rooms_data, existing, today):
                 }
             else:
                 days[key] = {}
+                out = out_of_service_on(room_status, key)
                 for f in floors:
                     if not f["rooms"]:
                         continue
-                    days[key][f["name"]] = (
-                        next_room(f["rooms"], last[f["name"]]) if f["name"] in last else f["rooms"][0]
-                    )
+                    room = next_in_service(f["rooms"], last.get(f["name"]), out)
+                    if room:
+                        days[key][f["name"]] = room
             for floor_name, room in days[key].items():
                 last[floor_name] = room
             weekday_index += 1
@@ -183,7 +212,7 @@ def unavailable_on(unavailability, day_str):
     }
 
 
-def build_draws(config, existing, unavailability, today):
+def build_draws(config, existing, unavailability, today, room_status=None):
     anchor = date.fromisoformat(config["anchorDate"])
     interval = config["intervalDays"]
     k = config["roomsPerDraw"]
@@ -203,7 +232,8 @@ def build_draws(config, existing, unavailability, today):
             picked = _advance(picked, rooms, active)
         else:
             rng = random.Random(f"{config['anchorDate']}#{key}")
-            rooms, picked = draw_rooms(rng, active, picked, previous, unavailable_on(unavailability, key), k)
+            sitting_out = unavailable_on(unavailability, key) | out_of_service_on(room_status, key)
+            rooms, picked = draw_rooms(rng, active, picked, previous, sitting_out, k)
             if set(picked) >= set(active):
                 picked = set()
         draws.append({"date": key, "rooms": sorted(rooms)})
@@ -257,7 +287,9 @@ def main():
         timezone_name = rooms_data.get("timezone", "")
         today = date.fromisoformat(args.today) if args.today else today_in(timezone_name)
 
-        days = build_cleaning_schedule(rooms_data, load_json(SCHEDULE_PATH, required=False), today)
+        registry = load_json(REGISTRY_PATH, required=False) or {}
+        room_status = registry.get("roomStatus", [])
+        days = build_cleaning_schedule(rooms_data, load_json(SCHEDULE_PATH, required=False), today, room_status)
         write_schedule(SCHEDULE_PATH, timezone_name, days, today)
 
         config = load_json(BEAUT_CONFIG_PATH)
@@ -266,6 +298,7 @@ def main():
             load_json(DRAWS_PATH, required=False),
             load_json(UNAVAILABILITY_PATH, required=False),
             today,
+            room_status,
         )
         write_draws(DRAWS_PATH, config, draws, today)
     except (ScriptError, KeyError, ValueError) as e:

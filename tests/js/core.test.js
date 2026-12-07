@@ -42,3 +42,17 @@ test("escapeHtml covers attribute quotes", () => {
   assert.equal(B.escapeHtml(`<a href="x" onclick='y'>&`), "&lt;a href=&quot;x&quot; onclick=&#39;y&#39;&gt;&amp;");
   assert.equal(B.escapeHtml(null), "");
 });
+
+test("roomStatusOn finds the vacant/renovation period covering a date", () => {
+  const registry = { roomStatus: [
+    { room: "108", status: "renovation", from: "2026-12-01", until: "2026-12-31", note: "" },
+    { room: "212", status: "vacant", from: "2026-12-10", until: "", note: "" },
+  ] };
+  assert.equal(B.roomStatusOn(registry, "108", "2026-12-31").status, "renovation");
+  assert.equal(B.roomStatusOn(registry, "108", "2027-01-01"), null);
+  assert.equal(B.roomStatusOn(registry, "212", "2026-12-09"), null);
+  assert.equal(B.roomStatusOn(registry, "212", "2030-01-01").status, "vacant");
+  assert.equal(B.roomStatusOn(null, "212", "2026-12-10"), null); // registry failed to load
+  assert.equal(B.roomStatusLabel(B.roomStatusOn(registry, "108", "2026-12-05")), "Under renovation until Dec 31");
+  assert.equal(B.roomStatusLabel(B.roomStatusOn(registry, "212", "2026-12-10")), "Vacant");
+});

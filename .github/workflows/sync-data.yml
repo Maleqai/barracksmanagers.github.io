@@ -55,12 +55,13 @@ jobs:
           git config user.name "barracks-data-sync[bot]"
           git config user.email "actions@users.noreply.github.com"
           # Publish every generated file build_data.py writes under modules/
-          # (rooms, tasks, notes, events, SOP text, beautification config...),
-          # not a hand-kept list that can fall out of date.
-          if [ -z "$(git status --porcelain -- modules/)" ]; then
+          # (rooms, tasks, notes, events, SOP text, beautification config...)
+          # and site-data/ (the shared room registry), not a hand-kept list
+          # that can fall out of date.
+          if [ -z "$(git status --porcelain -- modules/ site-data/)" ]; then
             echo "No changes to publish."
           else
-            git add -A -- modules/
+            git add -A -- modules/ site-data/
             git commit -m "Sync site data from CSV [automated]"
             # Another workflow may have pushed since checkout -- replay this
             # commit on top of theirs and try again (only generated files

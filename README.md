@@ -7,6 +7,11 @@ ones can be added over time without touching existing ones — see
 
 ## Current modules
 
+- **🚪 My Room** (`modules/myroom/`) — a resident enters their room
+  number (remembered on their phone; `?room=212` in the link works too)
+  and sees whether they're on duty today, missed duties they can still
+  make up, their next cleaning days with that day's checklist, their
+  beautification picks, and their leave/TDY reports.
 - **📅 Event Calendar** (`modules/calendar/`) — month-view calendar of
   upcoming inspections, drills, meetings, and other events.
 - **🧹 Cleaning Roster** (`modules/roster/`) — a rotating weekday cleaning
@@ -27,10 +32,9 @@ ones can be added over time without touching existing ones — see
   section in [`data/README.md`](data/README.md) for how to edit it and
   what was reviewed/generalized before publishing.
 - **🌱 Area Beautification** (`modules/beautification/`) — every 2 weeks,
-  5 rooms are picked for lawn-care/beautification duty, with a one-cycle
-  cooldown so nobody's picked twice in a row. The pick is deterministic
-  (identical for every visitor, no database needed) and shows both the
-  next occurrence and a few cycles of upcoming schedule.
+  5 rooms are picked for lawn-care/beautification duty. Every room is
+  picked once before anyone repeats, nobody is picked twice in a row, and
+  rooms on leave/TDY sit out. Past draws never change.
 
 The homepage (`index.html`) shows a quick "today's cleaning duty" / "next
 event" summary and links out to every registered module (via
@@ -86,13 +90,17 @@ data/                     Editable CSV/JSON data + the sync pipelines' docs
   beautification-config.json  Area beautification schedule (anchor date, interval, room count)
 scripts/
   build_data.py            Converts data/*.csv,*.json into modules/*/*.json
+  build_schedules.py       Freezes past days; generates roster schedule + beautification draws
   sync_completions.py      Pulls Form responses into completions.json
   sync_unavailability.py   Pulls Form responses into unavailability.json
 .github/workflows/
-  sync-data.yml            Runs build_data.py automatically on push
+  sync-data.yml            Runs build_data.py + build_schedules.py on push and daily
   sync-completions.yml     Runs sync_completions.py hourly + on push
   sync-unavailability.yml  Runs sync_unavailability.py hourly + on push
 modules/
+  myroom/
+    index.html
+    myroom.js             One resident's duties, from the roster + beautification data
   calendar/
     index.html
     calendar.js
@@ -102,6 +110,7 @@ modules/
     roster.js
     roster-logic.js       Shared rotation + completion logic (used by dashboard too)
     rooms.json            Generated — don't edit directly
+    schedule.json         Generated — day-by-day rooms; past days frozen
     tasks.json            Generated — don't edit directly
     notes.json            Generated — don't edit directly
     completions.json      Generated — don't edit directly
@@ -114,8 +123,9 @@ modules/
   beautification/
     index.html
     beautification.js         Renders the module page
-    beautification-logic.js   Shared deterministic-draw logic (used by dashboard too)
+    beautification-logic.js   Shared helpers for reading draws (used by dashboard too)
     config.json                Generated — don't edit directly
+    draws.json                 Generated — past draws frozen, next 6 upcoming
 ```
 
 ## Running locally

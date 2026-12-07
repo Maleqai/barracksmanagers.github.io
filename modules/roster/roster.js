@@ -14,8 +14,10 @@
   ];
 
   let roomsData = null;
+  let scheduleData = null;
   let tasksData = null;
   let notesData = null;
+  let completionsData = null;
   let completionsIndex = new Map();
   let unavailabilityData = null;
   let unavailabilityIndex = new Map();
@@ -28,6 +30,9 @@
   const taskGrid = document.getElementById("taskGrid");
   const notesList = document.getElementById("notesList");
   const todayStatusList = document.getElementById("todayStatusList");
+  const missedWrap = document.getElementById("missedWrap");
+  const missedList = document.getElementById("missedList");
+  const missedSummary = document.getElementById("missedSummary");
   const reportLinkWrap = document.getElementById("reportLinkWrap");
   const unavailableList = document.getElementById("unavailableList");
   const reportUnavailableWrap = document.getElementById("reportUnavailableWrap");
@@ -78,6 +83,14 @@
     return `${mon} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
   }
 
+  // "2026-12-02" -> "Wed, Dec 2"
+  function formatDayShort(dateStr) {
+    const d = new Date(dateStr + "T00:00:00Z");
+    const dow = DOW_LABELS[d.getUTCDay()];
+    const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()];
+    return `${dow}, ${mon} ${d.getUTCDate()}`;
+  }
+
   function renderCalendar() {
     monthLabel.textContent = `${MONTH_LABELS[viewMonth]} ${viewYear}`;
     grid.innerHTML = "";
@@ -114,7 +127,7 @@
       cell.appendChild(num);
 
       if (!isWeekend) {
-        const assignments = window.RosterLogic.getAssignmentsForDate(dateStr, roomsData);
+        const assignments = window.RosterLogic.getAssignmentsForDate(dateStr, roomsData, scheduleData);
         const anyAssigned = assignments.some((a) => a.room);
 
         if (anyAssigned) {
@@ -132,7 +145,10 @@
               row.title = `${a.floor} — Room ${a.room} — reported unavailable (leave/TDY) ${formatDateShort(unavailable.startDate)}–${formatDateShort(unavailable.endDate)}, can't complete duty`;
             } else {
               row.title = completion
-                ? `${a.floor} — Room ${a.room} — marked done at ${formatTime(completion.timestamp)}`
+                ? `${a.floor} — Room ${a.room} — ` +
+                  (completion.madeUpOn
+                    ? `made up on ${formatDayShort(completion.madeUpOn)}`
+                    : `marked done at ${formatTime(completion.timestamp)}`)
                 : `${a.floor}${a.room ? " — Room " + a.room : " — no assignment"}`;
             }
 
@@ -162,10 +178,13 @@
           });
           cell.appendChild(list);
         } else {
+          const beyond = window.RosterLogic.isBeyondSchedule(dateStr, scheduleData);
           const note = document.createElement("div");
           note.className = "event-title-mini";
-          note.textContent = "Not started";
-          note.title = "Rotation hasn't started yet";
+          note.textContent = beyond ? "Not posted yet" : "Not started";
+          note.title = beyond
+            ? "The schedule is posted through the end of next month"
+            : "Rotation hasn't started yet";
           cell.appendChild(note);
         }
       }
@@ -177,7 +196,7 @@
   function renderFloors() {
     floorColumns.innerHTML = "";
     const todayString = todayStr();
-    const todayAssignments = window.RosterLogic.getAssignmentsForDate(todayString, roomsData);
+    const todayAssignments = window.RosterLogic.getAssignmentsForDate(todayString, roomsData, scheduleData);
 
     roomsData.floors.forEach((floor) => {
       const todayRoom = (todayAssignments.find((a) => a.floor === floor.name) || {}).room;
@@ -206,32 +225,80 @@
     });
   }
 
+  // A "Mark done" link that opens the duty form with floor and duty day
+  // already filled in (or the plain form if pre-fill isn't set up).
+  function markDoneLink(floor, dateStr, label) {
+    const href = window.RosterLogic.buildReportUrl(completionsData, floor, dateStr);
+    if (!href) return null;
+    const link = document.createElement("a");
+    link.className = "mark-done-btn";
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = label;
+    return link;
+  }
+
+  function statusRow(className, boldText, restText, link) {
+    const li = document.createElement("li");
+    li.className = className;
+    const strong = document.createElement("strong");
+    strong.textContent = boldText;
+    li.appendChild(strong);
+    li.appendChild(document.createTextNode(" " + restText));
+    if (link) {
+      li.appendChild(document.createTextNode(" "));
+      li.appendChild(link);
+    }
+    return li;
+  }
+
   function renderTodayStatus() {
     if (!todayStatusList) return;
     todayStatusList.innerHTML = "";
     const todayString = todayStr();
-    const assignments = window.RosterLogic.getAssignmentsForDate(todayString, roomsData);
+    const assignments = window.RosterLogic.getAssignmentsForDate(todayString, roomsData, scheduleData);
     const anyAssigned = assignments.some((a) => a.room);
 
     if (!anyAssigned) {
       todayStatusList.innerHTML = `<li class="empty-state">No duty today — weekend, or rotation hasn't started yet.</li>`;
-      return;
     }
 
     assignments.forEach((a) => {
-      const completion = a.room ? window.RosterLogic.getCompletion(completionsIndex, a.room, todayString) : null;
-      const unavailable = a.room ? window.RosterLogic.getUnavailability(unavailabilityIndex, a.room, todayString) : null;
-      const li = document.createElement("li");
+      if (!a.room) return;
+      const completion = window.RosterLogic.getCompletion(completionsIndex, a.room, todayString);
+      const unavailable = window.RosterLogic.getUnavailability(unavailabilityIndex, a.room, todayString);
+      const label = `${a.floor} — Room ${a.room}:`;
       if (unavailable) {
-        li.className = "today-status-row is-unavailable";
-        li.innerHTML = `<strong>${a.floor} — Room ${a.room}:</strong> 🧳 Unavailable (leave/TDY through ${formatDateShort(unavailable.endDate)}) — can't complete duty`;
+        todayStatusList.appendChild(statusRow(
+          "today-status-row is-unavailable", label,
+          `🧳 Unavailable (leave/TDY through ${formatDateShort(unavailable.endDate)}) — can't complete duty`));
+      } else if (completion) {
+        todayStatusList.appendChild(statusRow(
+          "today-status-row is-done", label, `✓ Done at ${formatTime(completion.timestamp)}`));
       } else {
-        li.className = "today-status-row" + (completion ? " is-done" : " is-pending");
-        li.innerHTML = completion
-          ? `<strong>${a.floor} — Room ${a.room}:</strong> ✓ Done at ${formatTime(completion.timestamp)}`
-          : `<strong>${a.floor} — Room ${a.room}:</strong> Not yet marked done`;
+        todayStatusList.appendChild(statusRow(
+          "today-status-row is-pending", label, "Not yet marked done",
+          markDoneLink(a.floor, todayString, "Mark done")));
       }
-      todayStatusList.appendChild(li);
+    });
+
+    renderMissed(todayString);
+  }
+
+  // Duty days from the last few days nobody reported done; residents can
+  // still report them as made up (credited to the original day).
+  function renderMissed(todayString) {
+    if (!missedList) return;
+    const missed = window.RosterLogic.getMissedDuties(
+      roomsData, scheduleData, completionsData, completionsIndex, unavailabilityIndex, todayString);
+    missedWrap.hidden = missed.length === 0;
+    missedSummary.textContent = `${missed.length} missed ${missed.length === 1 ? "duty" : "duties"} you can still make up`;
+    missedList.innerHTML = "";
+    missed.forEach((m) => {
+      missedList.appendChild(statusRow(
+        "today-status-row is-missed", `${formatDayShort(m.date)} — ${m.floor}, Room ${m.room}:`,
+        "not reported", markDoneLink(m.floor, m.date, "Report made up")));
     });
   }
 
@@ -320,16 +387,19 @@
 
   Promise.all([
     fetch("rooms.json", { cache: "no-store" }).then((r) => r.json()),
+    fetch("schedule.json", { cache: "no-store" }).then((r) => r.json()),
     fetch("tasks.json", { cache: "no-store" }).then((r) => r.json()),
     fetch("notes.json", { cache: "no-store" }).then((r) => r.json()),
     fetch("completions.json", { cache: "no-store" }).then((r) => r.json()),
     fetch("unavailability.json", { cache: "no-store" }).then((r) => r.json()),
   ])
-    .then(([rooms, tasks, notes, completions, unavailability]) => {
+    .then(([rooms, schedule, tasks, notes, completions, unavailability]) => {
       roomsData = rooms;
+      scheduleData = schedule;
       jumpToToday();
       tasksData = tasks;
       notesData = notes;
+      completionsData = completions;
       completionsIndex = window.RosterLogic.buildCompletionsIndex(completions);
       unavailabilityData = unavailability;
       unavailabilityIndex = window.RosterLogic.buildUnavailabilityIndex(unavailability);

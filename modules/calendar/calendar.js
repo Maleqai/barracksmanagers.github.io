@@ -12,9 +12,11 @@
   ];
 
   let events = [];
-  const now = new Date();
-  let viewYear = now.getUTCFullYear();
-  let viewMonth = now.getUTCMonth();
+  // The barracks' timezone (from modules/roster/rooms.json), so "today"
+  // flips at local midnight instead of midnight UTC (7-8 PM Eastern).
+  let barracksTimeZone = "";
+  let viewYear = null;
+  let viewMonth = null; // 0-indexed
 
   const grid = document.getElementById("calendarGrid");
   const monthLabel = document.getElementById("monthLabel");
@@ -29,7 +31,13 @@
   }
 
   function todayStr() {
-    return toDateStr(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())));
+    return window.RosterLogic.todayStr(barracksTimeZone);
+  }
+
+  function jumpToToday() {
+    const [y, m] = todayStr().split("-").map(Number);
+    viewYear = y;
+    viewMonth = m - 1;
   }
 
   function eventsOn(dateStr) {
@@ -159,15 +167,22 @@
   });
 
   document.getElementById("todayBtn").addEventListener("click", () => {
-    viewYear = now.getUTCFullYear();
-    viewMonth = now.getUTCMonth();
+    jumpToToday();
     detailPanel.innerHTML = "";
     renderCalendar();
   });
 
-  fetch("events.json", { cache: "no-store" })
+  // rooms.json is only read for the timezone; if it can't load, fall back
+  // to the viewer's own local date rather than hiding the calendar.
+  const timeZoneLoad = fetch("../roster/rooms.json", { cache: "no-store" })
     .then((r) => r.json())
-    .then((data) => {
+    .then((rooms) => rooms.timezone || "")
+    .catch(() => "");
+
+  Promise.all([fetch("events.json", { cache: "no-store" }).then((r) => r.json()), timeZoneLoad])
+    .then(([data, timeZone]) => {
+      barracksTimeZone = timeZone;
+      jumpToToday();
       events = data;
       renderCalendar();
       renderUpcoming();

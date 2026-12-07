@@ -1,6 +1,6 @@
 name: Sync data (CSV -> site JSON)
 
-# Whenever the CSV/config files in data/ change, regenerate the JSON files
+# Whenever the CSV/config files in data/ change (and once a day), regenerate the JSON files
 # the site actually reads and commit them back. This means updating the
 # roster or calendar is just: edit/upload a CSV in data/, commit -- no
 # hand-editing of JSON required.
@@ -14,10 +14,22 @@ on:
     paths:
       - "data/**"
       - "scripts/build_data.py"
+      - "scripts/build_schedules.py"
+  schedule:
+    # Daily at 09:00 UTC (4-5 AM Eastern): freezes the days that just
+    # passed and extends the roster schedule into next month. Commits
+    # only when something actually changed.
+    - cron: "0 9 * * *"
   workflow_dispatch: {}
 
 permissions:
   contents: write
+
+# All three data workflows commit to main. Running them one at a time
+# (instead of racing and retrying) keeps their pushes from colliding.
+concurrency:
+  group: barracks-data-sync
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -34,14 +46,20 @@ jobs:
       - name: Build JSON from CSV data
         run: python3 scripts/build_data.py
 
+      - name: Generate roster schedule and beautification draws
+        run: python3 scripts/build_schedules.py
+
       - name: Commit and push if anything changed
         run: |
           git config user.name "barracks-data-sync[bot]"
           git config user.email "actions@users.noreply.github.com"
-          if git diff --quiet -- modules/roster/rooms.json modules/roster/tasks.json modules/roster/notes.json modules/calendar/events.json; then
+          # Publish every generated file build_data.py writes under modules/
+          # (rooms, tasks, notes, events, SOP text, beautification config...),
+          # not a hand-kept list that can fall out of date.
+          if [ -z "$(git status --porcelain -- modules/)" ]; then
             echo "No changes to publish."
           else
-            git add modules/roster/rooms.json modules/roster/tasks.json modules/roster/notes.json modules/calendar/events.json
+            git add -A -- modules/
             git commit -m "Sync site data from CSV [automated]"
             # Another workflow may have pushed since checkout -- replay this
             # commit on top of theirs and try again (only generated files

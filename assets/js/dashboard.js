@@ -36,6 +36,12 @@
       .join("");
   }
 
+  function escapeHtml(s) {
+    const div = document.createElement("div");
+    div.textContent = s == null ? "" : String(s);
+    return div.innerHTML.replace(/"/g, "&quot;");
+  }
+
   function formatTime(isoTimestamp) {
     // See modules/roster/roster.js for why no timezone conversion happens here.
     const d = new Date(isoTimestamp);
@@ -44,17 +50,18 @@
   }
 
   function renderTodayRoom() {
-    Promise.all([
+    return Promise.all([
       fetch("modules/roster/rooms.json", { cache: "no-store" }).then((r) => r.json()),
+      fetch("modules/roster/schedule.json", { cache: "no-store" }).then((r) => r.json()),
       fetch("modules/roster/completions.json", { cache: "no-store" }).then((r) => r.json()),
       fetch("modules/roster/unavailability.json", { cache: "no-store" }).then((r) => r.json()),
     ])
-      .then(([rooms, completionsData, unavailabilityData]) => {
+      .then(([rooms, schedule, completionsData, unavailabilityData]) => {
         barracksTimeZone = rooms.timezone || "";
         const list = document.getElementById("todayDuty");
         const today = todayStr();
         const assignments = window.RosterLogic
-          ? window.RosterLogic.getAssignmentsForDate(today, rooms)
+          ? window.RosterLogic.getAssignmentsForDate(today, rooms, schedule)
           : [];
         const assigned = assignments.filter((a) => a.room);
         const completionsIndex = window.RosterLogic
@@ -67,24 +74,26 @@
         if (assigned.length > 0) {
           list.innerHTML = assigned
             .map((a) => {
+              const label = `<strong>${escapeHtml(a.floor)}:</strong> Room ${escapeHtml(a.room)}`;
               const unavailable = window.RosterLogic.getUnavailability(unavailabilityIndex, a.room, today);
               if (unavailable) {
-                return `<li><strong>${a.floor}:</strong> Room ${a.room} — <span class="mini-unavailable">🧳 Unavailable</span></li>`;
+                return `<li>${label} — <span class="mini-unavailable">🧳 Unavailable</span></li>`;
               }
               const completion = window.RosterLogic.getCompletion(completionsIndex, a.room, today);
-              const status = completion
-                ? `<span class="mini-done">✓ Done ${formatTime(completion.timestamp)}</span>`
-                : `<span class="mini-pending">Not yet done</span>`;
-              return `<li><strong>${a.floor}:</strong> Room ${a.room} — ${status}</li>`;
+              if (completion) {
+                return `<li>${label} — <span class="mini-done">✓ Done ${escapeHtml(formatTime(completion.timestamp))}</span></li>`;
+              }
+              const href = window.RosterLogic.buildReportUrl(completionsData, a.floor, today);
+              const button = href
+                ? ` <a class="mark-done-btn" href="${escapeHtml(href)}" target="_blank" rel="noopener">Mark done</a>`
+                : "";
+              return `<li>${label} — <span class="mini-pending">Not yet done</span>${button}</li>`;
             })
             .join("");
         } else {
           list.innerHTML = `<li>No duty today — weekend, or rotation hasn't started yet.</li>`;
         }
-
-        if (completionsData.formUrl) {
-          list.innerHTML += `<li><a href="${completionsData.formUrl}" target="_blank" rel="noopener">Report your floor's duty &rarr;</a></li>`;
-        }
+        list.innerHTML += `<li><a href="modules/myroom/index.html">When is my room up? &rarr;</a></li>`;
       })
       .catch(() => {
         document.getElementById("todayDuty").innerHTML = "<li>Unavailable</li>";
@@ -123,13 +132,14 @@
   }
 
   function renderNextBeautification() {
-    fetch("modules/beautification/config.json", { cache: "no-store" })
+    fetch("modules/beautification/draws.json", { cache: "no-store" })
       .then((r) => r.json())
       .then((config) => {
         const valueEl = document.getElementById("beautDate");
         const subEl = document.getElementById("beautSub");
         const roomsEl = document.getElementById("beautRooms");
         const next = window.BeautificationLogic.getSchedule(config, todayStr(), 1)[0];
+        if (!next) throw new Error("no upcoming draws");
 
         valueEl.textContent = formatShortDate(next.date);
         subEl.textContent = `Starts at ${window.BeautificationLogic.formatTime(config.startTime)}`;
@@ -152,7 +162,10 @@
         `<p class="empty-state">Couldn't load modules.json. If you're viewing this file directly from disk, serve it with a local web server instead — see the README.</p>`;
     });
 
-  renderTodayRoom();
-  renderNextEvent();
-  renderNextBeautification();
+  // Every widget needs the barracks' timezone to know what "today" is,
+  // so load it (inside renderTodayRoom) before rendering the others.
+  renderTodayRoom().then(() => {
+    renderNextEvent();
+    renderNextBeautification();
+  });
 })();

@@ -1,5 +1,12 @@
 [
   {
+    "id": "myroom",
+    "name": "My Room",
+    "description": "Enter your room number to see your next cleaning days, beautification picks, and anything you still need to report.",
+    "icon": "🚪",
+    "path": "modules/myroom/index.html"
+  },
+  {
     "id": "calendar",
     "name": "Event Calendar",
     "description": "View upcoming inspections, drills, meetings, and other barracks events.",
@@ -23,7 +30,7 @@
   {
     "id": "beautification",
     "name": "Area Beautification",
-    "description": "Every 2 weeks, 5 rooms are picked for lawn care/beautification duty, with a one-cycle cooldown.",
+    "description": "Every 2 weeks, 5 rooms are picked for lawn care/beautification duty. Every room takes a turn before anyone repeats.",
     "icon": "🌱",
     "path": "modules/beautification/index.html"
   }

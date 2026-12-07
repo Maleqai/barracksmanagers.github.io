@@ -14,7 +14,7 @@
     <div class="header-inner">
       <div>
         <h1>Area beautification</h1>
-        <p class="tagline">Five rooms every two weeks. Rooms picked last time sit out the next round.</p>
+        <p class="tagline">Five rooms every two weeks. Everyone takes a turn before anyone repeats.</p>
       </div>
     </div>
   </header>
@@ -31,8 +31,17 @@
       <h2 class="section-title">Upcoming schedule</h2>
       <ul class="beaut-schedule-list" id="beautSchedule"></ul>
     </div>
+
+    <details class="fold top-gap">
+      <summary>How rooms are picked</summary>
+      <div class="fold-body">
+        <p class="empty-state">Rooms are drawn at random, like names from a hat. Every room is picked once before any room is picked a second time, and no room is picked twice in a row. A room on reported leave or TDY that day sits the draw out and stays in the hat. Past draws never change; upcoming draws can change if the room list or leave reports change.</p>
+      </div>
+    </details>
   </main>
 
+
+  <script src="../roster/roster-logic.js"></script>
   <script src="beautification-logic.js"></script>
   <script src="beautification.js"></script>
   <script src="../../assets/js/tabbar.js"></script>

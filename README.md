@@ -41,6 +41,16 @@ The homepage (`index.html`) shows a quick "today's cleaning duty" / "next
 event" summary and links out to every registered module (via
 `modules.json`).
 
+## Buildings and their managers
+
+The site serves every building listed in `data/buildings.csv`; each one
+runs on its own (its own rooms, roster, grounds draws, events and Forms)
+and follows the same SOP. A building's manager runs it from a Google Sheet
+they own, without a GitHub account, and checks it at
+`modules/manage/?b=<building>`. The repo owner adds buildings and keeps a
+backup of every workbook. See
+[docs/BUILDING_MANAGERS.md](docs/BUILDING_MANAGERS.md).
+
 ## Updating the roster or calendar
 
 Don't hand-edit `modules/roster/<building>/rooms.json` or `modules/calendar/<building>/events.json`
@@ -53,7 +63,7 @@ what to review before publishing anything sourced from an official system.
 ## Duty-completion tracking
 
 `modules/roster/<building>/completions.json` is generated on an **hourly schedule**
-(`.github/workflows/sync-completions.yml` running `scripts/sync_completions.py`)
+(`.github/workflows/sync.yml` running `scripts/sync_completions.py`)
 by pulling responses from a Google Form linked to a published Google
 Sheet — this is a separate pipeline from the CSV sync above, since it
 runs on a timer rather than only on a commit. See the
@@ -64,7 +74,7 @@ done, the site simply shows no checkmarks and hides the report button.
 ## Leave/TDY unavailability tracking
 
 `modules/roster/<building>/unavailability.json` follows the exact same pattern
-(`.github/workflows/sync-unavailability.yml` running
+(`.github/workflows/sync.yml` running
 `scripts/sync_unavailability.py`, hourly) against its own Google
 Form/Sheet, where residents report a room + start/end date range. See the
 [`unavailability-config.json` section of `data/README.md`](data/README.md#unavailability-configjson--flagging-rooms-on-leavetdy)
@@ -98,6 +108,7 @@ data/                     Editable CSV/JSON data + the sync pipelines' docs
     unavailability-config.json  Google Form/Sheet links for leave/TDY tracking
 scripts/
   build_data.py            Converts data/ into modules/<module>/<building>/*.json and site-data/
+  fetch_workbooks.py       Brings in building managers' Google Sheets (data/buildings/<id>/)
   build_schedules.py       Freezes past days; generates roster schedule + beautification draws
   sync_completions.py      Pulls Form responses into completions.json
   sync_unavailability.py   Pulls Form responses into unavailability.json
@@ -107,17 +118,19 @@ tests/
   js/                      Tests for core.js and the *-logic.js files (node --test)
 docs/
   CODING_STANDARD.md       How code here is written; read before changing anything
+  BUILDING_MANAGERS.md     Running a building from a Google Sheet; adding and restoring buildings
+  building-workbook-template.xlsx  Blank workbook for a new building manager
 .github/workflows/
   checks.yml               Runs the tests and a dry data build on every pull request
-  sync-data.yml            Runs build_data.py + build_schedules.py on push and daily
-  sync-completions.yml     Runs sync_completions.py hourly + on push
-  sync-unavailability.yml  Runs sync_unavailability.py hourly + on push
+  sync.yml                 The data pipeline: workbooks, build, Form syncs, schedules; hourly + on push
 site-data/
   buildings.json           Generated — the buildings pages can pick from
   <building>/registry.json Generated — rooms, vacant/renovation periods, ArMA link
+  <building>/status.json   Generated — whether the building's workbook was read (manager page)
                            (site-data/registry.json and modules/*/*.json without a building
                            folder are temporary copies of the first building for old cached pages)
 modules/
+  manage/                 Building manager page (?b=<building>); not in the tab bar
   myroom/
     index.html
     myroom.js             One resident's duties, from the roster + beautification data

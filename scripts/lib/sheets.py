@@ -39,6 +39,16 @@ def fetch_csv(url):
     return list(csv.DictReader(io.StringIO(text)))
 
 
+def read_responses_snapshot(path):
+    """Form answers a building workbook brought in (scripts/fetch_workbooks.py
+    writes data/buildings/<id>/responses/*.csv), as fetch_csv() returns them.
+    [] when the workbook has no responses tab yet."""
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
 def parse_date_cell(raw):
     """A date answer -> datetime.date, or None if it isn't a date."""
     raw = (raw or "").strip()

@@ -6,7 +6,7 @@ per building in data/buildings.csv) -- the file the roster page reads to show a 
 
 Why a Google Form: residents mark their duty complete there (no login, easy
 to reach via a QR code posted in the hallway); this script -- run on a
-schedule by .github/workflows/sync-completions.yml -- pulls the responses
+schedule by .github/workflows/sync.yml -- pulls the responses
 in and cross-references each one against the actual rotation (so a
 submission only counts if that floor really was on duty that day).
 
@@ -25,9 +25,9 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl, urlsplit
 
 from lib import ScriptError
-from lib.buildings import load_buildings
+from lib.buildings import load_ready_buildings
 from lib.files import load_json, rel, to_json_text, write_all_if_changed
-from lib.sheets import fetch_csv, parse_date_cell, parse_timestamp, read_form_config
+from lib.sheets import fetch_csv, read_responses_snapshot, parse_date_cell, parse_timestamp, read_form_config
 
 # Must match the Google Form question text exactly (see data/README.md).
 FLOOR_QUESTION_HEADER = "Which floor's duty are you confirming as complete?"
@@ -248,8 +248,14 @@ def sync_building(building):
         "completions": [],
     }
 
-    if url:
+    rows = None
+    if building.workbook:
+        # The manager's workbook holds the Form answers; fetch_workbooks.py
+        # already brought them in.
+        rows = read_responses_snapshot(building.data / "responses" / "completions.csv")
+    elif url:
         rows = fetch_csv(url)
+    if rows is not None:
         rooms_data = load_json(building.module_path("roster", "rooms.json"))
         output["completions"] = build_completions(rows, rooms_data, load_schedule(building), make_up_business_days)
     else:
@@ -264,7 +270,7 @@ def main():
     """Syncs every building; one building's broken Form link doesn't stop
     the others, but the run still fails so the problem gets noticed."""
     failed = []
-    for building in load_buildings():
+    for building in load_ready_buildings():
         try:
             sync_building(building)
         except ScriptError as e:

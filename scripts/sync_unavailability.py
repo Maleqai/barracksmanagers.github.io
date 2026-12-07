@@ -7,7 +7,7 @@ cleaning duty for a date range.
 
 Why a Google Form: same reasoning as scripts/sync_completions.py -- no
 login, easy to reach via a QR code, and this script (run on a schedule by
-.github/workflows/sync-unavailability.yml) cross-references each submitted
+.github/workflows/sync.yml) cross-references each submitted
 room number against the actual roster (so a typo'd room number gets flagged
 and skipped rather than silently accepted).
 
@@ -29,10 +29,10 @@ import sys
 from datetime import datetime, timezone
 
 from lib import ScriptError
-from lib.buildings import load_buildings
+from lib.buildings import load_ready_buildings
 from lib.files import load_json, rel, to_json_text, write_all_if_changed
 from lib.rooms import room_to_floor
-from lib.sheets import fetch_csv, parse_date_cell, parse_timestamp, read_form_config
+from lib.sheets import fetch_csv, read_responses_snapshot, parse_date_cell, parse_timestamp, read_form_config
 
 # Must match the Google Form question text exactly (see data/README.md).
 ROOM_QUESTION_HEADER = "Which room number will be unavailable?"
@@ -143,8 +143,14 @@ def sync_building(building):
         "unavailable": [],
     }
 
-    if url:
+    rows = None
+    if building.workbook:
+        # The manager's workbook holds the Form answers; fetch_workbooks.py
+        # already brought them in.
+        rows = read_responses_snapshot(building.data / "responses" / "unavailability.csv")
+    elif url:
         rows = fetch_csv(url)
+    if rows is not None:
         output["unavailable"] = build_unavailable(rows, load_json(building.module_path("roster", "rooms.json")))
     else:
         print(f"{rel(config_path)}: formResponsesCsvUrl is empty -- publishing an empty unavailability list.")
@@ -158,7 +164,7 @@ def main():
     """Syncs every building; one building's broken Form link doesn't stop
     the others, but the run still fails so the problem gets noticed."""
     failed = []
-    for building in load_buildings():
+    for building in load_ready_buildings():
         try:
             sync_building(building)
         except ScriptError as e:

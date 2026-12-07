@@ -11,7 +11,7 @@ site-data/buildings.json (the building list pages pick from).
 Why this exists: nobody should have to hand-edit JSON to update the roster
 or calendar. Instead, fill in the CSV templates in data/ (Excel or Google
 Sheets can save directly to CSV) and this script -- run automatically by
-.github/workflows/sync-data.yml whenever those CSVs change -- regenerates
+.github/workflows/sync.yml whenever those CSVs change -- regenerates
 the JSON the site serves.
 
 Run locally with:  python3 scripts/build_data.py
@@ -26,7 +26,7 @@ import sys
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from lib import ScriptError
-from lib.buildings import buildings_index, load_buildings
+from lib.buildings import buildings_index, load_ready_buildings
 from lib.files import DATA, MODULES, SITE_DATA, rel, write_json
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
@@ -417,10 +417,12 @@ def build_events(src):
     return events
 
 
-def build_building(building, work_orders):
+def build_building(building, work_orders, src=None):
     """Every generated file for one building: {(module, filename): data},
-    with module "site" for site-data/<building>/."""
-    src = building.data
+    with module "site" for site-data/<building>/. src overrides where its
+    inputs are read from (scripts/fetch_workbooks.py checks a fresh
+    workbook download this way before replacing the building's files)."""
+    src = src or building.data
     rooms_json = build_roster(src)
     room_to_floor = {r: f["name"] for f in rooms_json["floors"] for r in f["rooms"]}
     room_status = parse_room_status(
@@ -438,7 +440,7 @@ def build_building(building, work_orders):
 
 def main():
     try:
-        buildings = load_buildings()
+        buildings = load_ready_buildings()
         work_orders = read_work_orders_config()
         outputs = {b: build_building(b, work_orders) for b in buildings}
         sop_json = build_sop()

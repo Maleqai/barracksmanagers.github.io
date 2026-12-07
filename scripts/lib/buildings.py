@@ -14,6 +14,7 @@ section 6). Drop LEGACY once every page reads the per-building paths.
 
 import csv
 import re
+import sys
 from dataclasses import dataclass
 
 from lib import ScriptError
@@ -35,6 +36,12 @@ class Building:
     def data(self):
         """Where this building's editable inputs live."""
         return DATA / "buildings" / self.id
+
+    @property
+    def ready(self):
+        """False for a workbook building whose workbook hasn't been brought
+        in yet (just added to buildings.csv): there's nothing to build."""
+        return not self.workbook or (self.data / "roster.csv").exists()
 
     def module_path(self, module, filename):
         return MODULES / module / self.id / filename
@@ -87,6 +94,20 @@ def load_buildings():
         raise ScriptError(f"Missing {rel(BUILDINGS_CSV)}")
     with BUILDINGS_CSV.open(newline="", encoding="utf-8-sig") as f:
         return parse_buildings(list(csv.DictReader(f)))
+
+
+def load_ready_buildings():
+    """The buildings that have data to build and publish. A newly added
+    workbook building joins once fetch_workbooks.py has brought its
+    workbook in; until then its manager page shows why not."""
+    buildings = load_buildings()
+    for b in buildings:
+        if not b.ready:
+            print(f"Skipping {b.name}: its workbook hasn't been brought in yet.", file=sys.stderr)
+    ready = [b for b in buildings if b.ready]
+    if not ready:
+        raise ScriptError("No building has data yet (data/buildings/<id>/roster.csv).")
+    return ready
 
 
 def buildings_index(buildings):

@@ -39,6 +39,14 @@ class BuildingsTest(unittest.TestCase):
         with self.assertRaisesRegex(ScriptError, "twice"):
             parse_buildings(rows + [{"building": "25413", "name": ""}])
 
+    def test_new_workbook_building_waits_for_its_first_import(self):
+        repo, waiting = parse_buildings([
+            {"building": "25412", "name": ""},
+            {"building": "no-such-building", "name": "", "workbook": "https://example.com/pub?output=xlsx"},
+        ])
+        self.assertTrue(repo.ready)
+        self.assertFalse(waiting.ready)  # no data/buildings/no-such-building/ yet
+
     def test_only_the_default_building_also_writes_the_old_paths(self):
         first, second = parse_buildings([{"building": "a"}, {"building": "b"}])
         self.assertEqual([p.parts[-3:] for p in first.output_paths("roster", "schedule.json")],

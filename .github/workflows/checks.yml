@@ -38,7 +38,7 @@ jobs:
       - name: JavaScript syntax
         run: for f in assets/js/*.js modules/*/*.js; do node --check "$f" || exit 1; done
 
-      - name: Data builds (same steps as sync-data.yml, nothing is committed)
+      - name: Data builds (the offline steps of sync.yml, nothing is committed)
         run: |
           python3 scripts/build_data.py
           python3 scripts/build_schedules.py

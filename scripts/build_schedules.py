@@ -41,7 +41,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from lib import ScriptError
-from lib.buildings import load_buildings
+from lib.buildings import load_ready_buildings
 from lib.files import load_json, to_json_text, write_all_if_changed
 
 # How many upcoming beautification draws to publish.
@@ -301,7 +301,7 @@ def main():
 
     try:
         today_override = date.fromisoformat(args.today) if args.today else None
-        for building in load_buildings():
+        for building in load_ready_buildings():
             build_for(building, today_override)
     except (ScriptError, KeyError, ValueError) as e:
         print(f"ERROR: {e}", file=sys.stderr)

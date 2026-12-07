@@ -227,11 +227,16 @@ comment saying what it is and what it relies on.
 
 ## 7. Workflows
 
-- Every workflow that commits uses the shared `concurrency` group
-  `barracks-data-sync` and the pull-rebase-retry push loop the existing ones
-  use, and commits only the generated paths it owns.
-- A new script or a new file in `scripts/lib/` gets added to the `paths:`
-  triggers of the workflows that run it.
+- All data work runs in one workflow, `sync.yml`, as ordered steps (one
+  script each). A new data script is a new step in the right place, not a
+  new workflow: the order is what guarantees, say, that leave is in before
+  grounds draws are made.
+- A step that reads something outside the repo (a Google Form, a workbook)
+  has `continue-on-error: true` and is listed in the last step's `if:`, so
+  one unreachable building doesn't block the rest but the run still fails.
+- The workflow commits only generated paths (`modules/`, `site-data/`)
+  and workbook snapshots (`data/buildings/`), uses the `barracks-data-sync`
+  concurrency group and the pull-rebase-retry push loop.
 - Bot commit messages end in `[automated]`.
 
 ## 8. Testing and checking a change

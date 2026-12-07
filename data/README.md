@@ -3,7 +3,7 @@
 This folder is the only thing you should have to edit to update the
 cleaning roster or the event calendar. Everything in `modules/*/*.json`
 is now **generated automatically** from these files by
-`scripts/build_data.py` (run by `.github/workflows/sync-data.yml` on
+`scripts/build_data.py` (run by `.github/workflows/sync.yml` on
 every push) -- don't hand-edit the JSON anymore, it'll just get
 overwritten the next time this runs.
 
@@ -28,6 +28,14 @@ it its own copies of the two Google Forms (or leave their URLs empty for
 now), and add a row to `buildings.csv`. The first building listed is the
 one pages show until someone picks another; a building picker appears in
 each page's header once there are two or more.
+
+Most buildings won't be edited here at all: their manager keeps a
+**building workbook** (a Google Sheet they own) and `buildings.csv`'s
+`workbook` column holds its published link. `scripts/fetch_workbooks.py`
+copies it into `buildings/<building>/` every hour, so those files are a
+backup, not the place to edit (the next sync overwrites them). See
+[docs/BUILDING_MANAGERS.md](../docs/BUILDING_MANAGERS.md) for setting one
+up, handing it over and restoring it.
 
 ## Before you fill these in: a review step, not a data dump
 
@@ -135,7 +143,7 @@ Two settings:
   `schedule.json` exists, this only matters for the very first
   generation: changing it later does **not** rewrite days already in the
   schedule. To deliberately restart the whole rotation, delete
-  `modules/roster/<building>/schedule.json` and run the "Sync data" workflow.
+  `modules/roster/<building>/schedule.json` and run the "Sync site data" workflow.
 - `timezone`: the barracks' IANA timezone (e.g. `America/New_York`). It
   decides what "today" is on every page, and which days count as past.
 
@@ -216,7 +224,7 @@ This powers the checkmarks on the roster page: residents fill out a
 **Google Form** (no login needed, so it's fine on a public site), Google
 drops each response into a linked **Google Sheet**, and a scheduled
 GitHub Action (`scripts/sync_completions.py`, run hourly by
-`.github/workflows/sync-completions.yml`) reads that Sheet and publishes
+`.github/workflows/sync.yml`) reads that Sheet and publishes
 `modules/roster/<building>/completions.json`. It only ever publishes **room number +
 timestamp** — never who submitted it — matching how the rest of this site
 avoids posting resident names.
@@ -345,7 +353,7 @@ This powers the 🧳 flags on the dashboard and roster page: a resident
 whose room will be on leave or TDY fills out a **Google Form** with a
 start and end date, and the same kind of pipeline as
 `completions-config.json` above (`scripts/sync_unavailability.py`, run
-hourly by `.github/workflows/sync-unavailability.yml`) reads the linked
+hourly by `.github/workflows/sync.yml`) reads the linked
 Sheet and publishes `modules/roster/<building>/unavailability.json`. This is
 **informational only** — it flags the room so the floor manager can see
 it and make other arrangements; it does not skip or reassign that day's
@@ -485,7 +493,7 @@ same review standard as the roster/calendar data above.
    **Add file -> Upload files** to upload the updated CSV (or edit it
    directly in GitHub's web editor -- click the file, then the pencil
    icon). Commit the change.
-3. That commit automatically triggers the "Sync data" GitHub Action,
+3. That commit automatically triggers the "Sync site data" GitHub Action,
    which regenerates `modules/roster/<building>/rooms.json`,
    `modules/roster/<building>/tasks.json`, `modules/roster/<building>/notes.json`,
    `modules/calendar/<building>/events.json`, `modules/sop/sop.json`,

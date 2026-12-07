@@ -29,33 +29,29 @@ import json
 import random
 import sys
 from datetime import date, datetime, timedelta
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
-ROOT = Path(__file__).resolve().parent.parent
-ROOMS_PATH = ROOT / "modules" / "roster" / "rooms.json"
-SCHEDULE_PATH = ROOT / "modules" / "roster" / "schedule.json"
-UNAVAILABILITY_PATH = ROOT / "modules" / "roster" / "unavailability.json"
-BEAUT_CONFIG_PATH = ROOT / "modules" / "beautification" / "config.json"
-DRAWS_PATH = ROOT / "modules" / "beautification" / "draws.json"
+from lib import ScriptError
+from lib.files import (
+    BEAUT_CONFIG_PATH,
+    DRAWS_PATH,
+    ROOMS_PATH,
+    SCHEDULE_PATH,
+    UNAVAILABILITY_PATH,
+    load_json,
+    to_json_text,
+    write_if_changed,
+)
 
 # How many upcoming beautification draws to publish.
 UPCOMING_DRAWS = 6
 
 
-class ScheduleError(Exception):
+class ScheduleError(ScriptError):
     pass
 
 
 # ------------------------------------------------------------------ helpers
-
-
-def load_json(path, required=True):
-    if not path.exists():
-        if required:
-            raise ScheduleError(f"Missing {path.relative_to(ROOT)} -- run scripts/build_data.py first.")
-        return None
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def today_in(timezone_name):
@@ -248,28 +244,7 @@ def write_draws(path, config, draws, today):
         "frozenThrough": today.isoformat(),
         "draws": draws,
     }
-    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-    return write_if_changed(path, text, ignore_keys=("frozenThrough",))
-
-
-# ------------------------------------------------------------------- output
-
-
-def write_if_changed(path, text, ignore_keys=()):
-    """Skip the write when only bookkeeping keys changed, so the daily run
-    doesn't commit (and redeploy the site) for nothing."""
-    if path.exists():
-        old = json.loads(path.read_text(encoding="utf-8"))
-        new = json.loads(text)
-        for key in ignore_keys:
-            old.pop(key, None)
-            new.pop(key, None)
-        if old == new:
-            print(f"{path.relative_to(ROOT)} unchanged.")
-            return False
-    path.write_text(text, encoding="utf-8")
-    print(f"Wrote {path.relative_to(ROOT)}")
-    return True
+    return write_if_changed(path, to_json_text(data), ignore_keys=("frozenThrough",))
 
 
 def main():
@@ -293,7 +268,7 @@ def main():
             today,
         )
         write_draws(DRAWS_PATH, config, draws, today)
-    except (ScheduleError, KeyError, ValueError) as e:
+    except (ScriptError, KeyError, ValueError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
 

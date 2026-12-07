@@ -19,6 +19,7 @@ on:
       - "data/unavailability-config.json"
       - "modules/roster/rooms.json"
       - "scripts/sync_unavailability.py"
+      - "scripts/lib/**"
   workflow_dispatch: {}
 
 permissions:

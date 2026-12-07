@@ -19,18 +19,13 @@ than failing.
 Run locally with:  python3 scripts/sync_completions.py
 """
 
-import csv
-import io
-import json
-import re
 import sys
-import urllib.request
-import urllib.error
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
 
-ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
+from lib import ScriptError
+from lib.files import COMPLETIONS_PATH, DATA, ROOMS_PATH, SCHEDULE_PATH, load_json, write_json_if_changed
+from lib.sheets import fetch_csv, parse_date_cell, parse_timestamp, read_form_config
 
 # Must match the Google Form question text exactly (see data/README.md).
 FLOOR_QUESTION_HEADER = "Which floor's duty are you confirming as complete?"
@@ -52,23 +47,7 @@ DEFAULT_MAKE_UP_BUSINESS_DAYS = 2
 # the site downloads from growing forever.
 RETENTION_DAYS = 60
 
-# Common formats Google Sheets writes timestamps in, depending on the
-# sheet's locale. Tried in order; first match wins.
-DATE_FORMATS = [
-    "%m/%d/%Y",
-    "%Y-%m-%d",
-    "%d/%m/%Y",
-]
-
-TIMESTAMP_FORMATS = [
-    "%m/%d/%Y %H:%M:%S",
-    "%m/%d/%Y %I:%M:%S %p",
-    "%Y-%m-%d %H:%M:%S",
-    "%d/%m/%Y %H:%M:%S",
-]
-
-
-class SyncError(Exception):
+class SyncError(ScriptError):
     pass
 
 
@@ -77,54 +56,15 @@ def parse_date_str(s):
     return datetime(y, m, d, tzinfo=timezone.utc).date()
 
 
-def load_rooms():
-    path = ROOT / "modules" / "roster" / "rooms.json"
-    if not path.exists():
-        raise SyncError(
-            f"Missing {path.relative_to(ROOT)} -- run scripts/build_data.py first."
-        )
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
 def load_schedule():
     """modules/roster/schedule.json (scripts/build_schedules.py): the frozen
     day-by-day roster, so a past submission is always credited to the room
     that was actually on duty that day, even after data/roster.csv changes."""
-    path = ROOT / "modules" / "roster" / "schedule.json"
-    if not path.exists():
-        raise SyncError(
-            f"Missing {path.relative_to(ROOT)} -- run scripts/build_data.py and "
-            "scripts/build_schedules.py first."
-        )
-    return json.loads(path.read_text(encoding="utf-8"))
+    return load_json(SCHEDULE_PATH, hint="run scripts/build_data.py and scripts/build_schedules.py first.")
 
 
 def assigned_room_for(floor_name, target_date, schedule):
     return schedule["days"].get(target_date.isoformat(), {}).get(floor_name)
-
-
-def parse_timestamp(raw):
-    raw = raw.strip()
-    for fmt in TIMESTAMP_FORMATS:
-        try:
-            return datetime.strptime(raw, fmt)
-        except ValueError:
-            continue
-    return None
-
-
-def parse_date_cell(raw):
-    raw = (raw or "").strip()
-    # A Date question with "Include time" turned on gives "12/4/2026 10:00:00"
-    # (or "12/4/2026 10:00 AM"): only the date part matters here.
-    if " " in raw:
-        raw = raw.split(" ", 1)[0]
-    for fmt in DATE_FORMATS:
-        try:
-            return datetime.strptime(raw, fmt).date()
-        except ValueError:
-            continue
-    return None
 
 
 def prefill_entry_ids(config):
@@ -134,8 +74,6 @@ def prefill_entry_ids(config):
     "prefilledLinkExample" (a link from the form's "Get pre-filled link":
     the entry answered with a floor name is the floor question, the one
     answered with a date is the duty day)."""
-    from urllib.parse import parse_qsl, urlsplit
-
     prefill = config.get("prefill") or {}
     floor_id = (prefill.get("floorEntryId") or "").strip()
     day_id = (prefill.get("dutyDayEntryId") or "").strip()
@@ -171,17 +109,6 @@ def split_floor_answer(raw):
     joined by ", " (e.g. "Floor 1, Floor 2, Floor 3"). Treat that as one
     completion per floor instead of rejecting the whole row."""
     return [part.strip() for part in (raw or "").split(",") if part.strip()]
-
-
-def fetch_csv(url):
-    try:
-        with urllib.request.urlopen(url, timeout=30) as resp:
-            raw = resp.read()
-    except urllib.error.URLError as e:
-        raise SyncError(f"Couldn't fetch the published Sheet CSV: {e}")
-    # Google publishes as UTF-8; be lenient about a possible BOM.
-    text = raw.decode("utf-8-sig", errors="replace")
-    return list(csv.DictReader(io.StringIO(text)))
 
 
 def business_days_after(duty_date, submission_date):
@@ -297,43 +224,11 @@ def build_completions(rows, rooms_data, schedule, make_up_business_days=DEFAULT_
     return completions
 
 
-def completions_unchanged(path, output):
-    """True if the published file already has these exact completions and
-    form link. "generatedAt" changes on every run, so without this check
-    the hourly workflow would commit (and redeploy the site) every hour
-    even when nobody had submitted anything."""
-    if not path.exists():
-        return False
-    try:
-        current = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return False
-    return (
-        current.get("completions") == output["completions"]
-        and current.get("formUrl") == output["formUrl"]
-        and current.get("prefill") == output["prefill"]
-        and current.get("makeUpBusinessDays") == output["makeUpBusinessDays"]
-    )
-
-
-def write_json(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-    path.write_text(text, encoding="utf-8")
-    print(f"Wrote {path.relative_to(ROOT)}")
-
-
 def main():
-    config_path = DATA / "completions-config.json"
-    if not config_path.exists():
-        raise SyncError(f"Missing {config_path.relative_to(ROOT)}")
-    config = json.loads(config_path.read_text(encoding="utf-8"))
-    url = (config.get("formResponsesCsvUrl") or "").strip()
-    form_url = (config.get("formUrl") or "").strip()
+    config, url, form_url = read_form_config(DATA / "completions-config.json")
     make_up_business_days = config.get("makeUpBusinessDays", DEFAULT_MAKE_UP_BUSINESS_DAYS)
     if not isinstance(make_up_business_days, int) or make_up_business_days < 0:
-        print("ERROR: data/completions-config.json: 'makeUpBusinessDays' must be a whole number >= 0.", file=sys.stderr)
-        sys.exit(1)
+        raise SyncError("data/completions-config.json: 'makeUpBusinessDays' must be a whole number >= 0.")
 
     output = {
         "_comment": (
@@ -347,25 +242,18 @@ def main():
         "completions": [],
     }
 
-    if not url:
-        print("data/completions-config.json: formResponsesCsvUrl is empty -- writing an empty completions list.")
-        write_json(ROOT / "modules" / "roster" / "completions.json", output)
-        return
-
-    try:
-        rooms_data = load_rooms()
+    if url:
         rows = fetch_csv(url)
-        output["completions"] = build_completions(rows, rooms_data, load_schedule(), make_up_business_days)
-    except SyncError as e:
-        print(f"ERROR: {e}", file=sys.stderr)
-        sys.exit(1)
+        output["completions"] = build_completions(rows, load_json(ROOMS_PATH), load_schedule(), make_up_business_days)
+    else:
+        print("data/completions-config.json: formResponsesCsvUrl is empty -- publishing an empty completions list.")
 
-    out_path = ROOT / "modules" / "roster" / "completions.json"
-    if completions_unchanged(out_path, output):
-        print("No new completions -- leaving modules/roster/completions.json as is.")
-        return
-    write_json(out_path, output)
+    write_json_if_changed(COMPLETIONS_PATH, output, ignore_keys=("generatedAt",))
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ScriptError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)

@@ -876,3 +876,102 @@ main {
     font-size: 0.62rem;
   }
 }
+
+/* ============================================================
+   My room + mark done
+   (modules/myroom, the roster's "Today's status" card and the
+   dashboard's duty widget)
+   ============================================================ */
+
+.mark-done-btn {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mark-done-btn:hover {
+  opacity: 0.92;
+}
+
+.today-status-row.is-missed {
+  background: var(--card-bg);
+  border-style: dashed;
+}
+
+.subsection-title {
+  font-size: 1rem;
+  margin: 1.1rem 0 0.3rem;
+}
+
+.hint {
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  margin: 0.6rem 0 0;
+}
+
+.missed-wrap summary {
+  cursor: pointer;
+}
+
+.missed-wrap .today-status-list {
+  margin-top: 0.6rem;
+}
+
+.myroom-picker,
+.myroom-card {
+  margin-bottom: 1.5rem;
+}
+
+.myroom-picker label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+.myroom-picker-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.myroom-picker-row input {
+  font: inherit;
+  font-size: 1.1rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  width: 8rem;
+}
+
+.myroom-picker-row .mark-done-btn {
+  font-size: 0.95rem;
+  padding: 0.5rem 1rem;
+}
+
+.myroom-duty-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.8rem;
+}
+
+.myroom-task-list {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+
+[hidden] {
+  display: none !important;
+}

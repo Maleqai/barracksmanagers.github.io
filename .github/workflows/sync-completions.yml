@@ -17,12 +17,18 @@ on:
     branches: [main]
     paths:
       - "data/completions-config.json"
-      - "modules/roster/rooms.json"
+      - "modules/roster/schedule.json"
       - "scripts/sync_completions.py"
   workflow_dispatch: {}
 
 permissions:
   contents: write
+
+# All three data workflows commit to main. Running them one at a time
+# (instead of racing and retrying) keeps their pushes from colliding.
+concurrency:
+  group: barracks-data-sync
+  cancel-in-progress: false
 
 jobs:
   sync:

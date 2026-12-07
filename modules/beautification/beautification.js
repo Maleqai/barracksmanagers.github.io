@@ -16,34 +16,40 @@
   const nextRoomsEl = document.getElementById("beautNextRooms");
   const scheduleEl = document.getElementById("beautSchedule");
 
-  function todayStr() {
-    const now = new Date();
-    return window.BeautificationLogic.toDateStr(
-      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-    );
+  // Today in the barracks' timezone (config.timezone), so the "next"
+  // occurrence doesn't flip to the following one at 7-8 PM Eastern.
+  function todayStr(timeZone) {
+    return window.RosterLogic.todayStr(timeZone);
   }
 
   // "2026-09-11" -> "Friday, September 11, 2026"
   function formatLongDate(dateStr) {
-    const d = window.BeautificationLogic.parseDateStr(dateStr);
+    const d = window.RosterLogic.parseDateStr(dateStr);
     const dow = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.getUTCDay()];
     return `${dow}, ${MONTH_LABELS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+  }
+
+  function escapeHtml(s) {
+    const div = document.createElement("div");
+    div.textContent = s;
+    return div.innerHTML;
   }
 
   function roomPills(rooms) {
     return rooms
       .slice()
       .sort()
-      .map((r) => `<span class="beaut-room-pill">${r}</span>`)
+      .map((r) => `<span class="beaut-room-pill">${escapeHtml(r)}</span>`)
       .join("");
   }
 
-  fetch("config.json", { cache: "no-store" })
+  fetch("draws.json", { cache: "no-store" })
     .then((r) => r.json())
     .then((config) => {
-      const today = todayStr();
+      const today = todayStr(config.timezone);
       const schedule = window.BeautificationLogic.getSchedule(config, today, 6);
       const next = schedule[0];
+      if (!next) throw new Error("no upcoming draws published yet");
 
       nextDateEl.textContent = formatLongDate(next.date);
       nextTimeEl.textContent = `Starts at ${window.BeautificationLogic.formatTime(config.startTime)}`;

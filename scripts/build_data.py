@@ -70,6 +70,15 @@ def _read_roster_rooms():
     return floors_order, floors_map
 
 
+def _read_timezone():
+    """The barracks' IANA timezone from data/roster-config.json ("" if unset).
+    Pages use it to decide what "today" is."""
+    config_path = DATA / "roster-config.json"
+    if not config_path.exists():
+        return ""
+    return (json.loads(config_path.read_text(encoding="utf-8")).get("timezone") or "").strip()
+
+
 def build_roster():
     config_path = DATA / "roster-config.json"
     if not config_path.exists():
@@ -210,6 +219,7 @@ def build_beautification():
         "startTime": start_time,
         "intervalDays": interval_days,
         "roomsPerDraw": rooms_per_draw,
+        "timezone": _read_timezone(),
         "rooms": all_rooms,
     }
 

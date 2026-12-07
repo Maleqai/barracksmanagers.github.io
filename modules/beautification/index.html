@@ -11,7 +11,7 @@
     <div class="header-inner">
       <div>
         <h1>🌱 Area Beautification</h1>
-        <p class="tagline">Every 2 weeks — 5 rooms picked, with a one-cycle cooldown</p>
+        <p class="tagline">Every 2 weeks — 5 rooms picked, everyone takes a turn before anyone repeats</p>
       </div>
       <nav><a href="../../index.html">Dashboard</a></nav>
     </div>
@@ -34,9 +34,10 @@
   </main>
 
   <footer class="site-footer">
-    <p>The 5 rooms are picked automatically for each date -- every room has an equal chance except the 5 picked last time, which sit out one cycle (2 weeks) before becoming eligible again. The pick is deterministic (same for everyone who loads this page) and generated from <code>data/beautification-config.json</code> and the room list in <code>data/roster.csv</code> -- edit those, not this page, to change the schedule.</p>
+    <p>Rooms are drawn at random like names from a hat: every room is picked once before anyone is picked a second time, nobody is picked twice in a row, and a room on reported leave/TDY that day sits that draw out and stays in the hat. Past draws never change. Upcoming draws can still change if the room list or leave/TDY reports change. Generated from <code>data/beautification-config.json</code> and the room list in <code>data/roster.csv</code>.</p>
   </footer>
 
+  <script src="../roster/roster-logic.js"></script>
   <script src="beautification-logic.js"></script>
   <script src="beautification.js"></script>
 </body>

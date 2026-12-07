@@ -6,10 +6,10 @@
 
    Rotation rule: each floor runs its OWN independent rotation
    through its own room list (data/roster.csv), one room per
-   weekday (Mon–Fri), all counted from the same rotationStart
-   date. So a given weekday has one assigned room per floor —
-   e.g. Floor 1 room 101, Floor 2 room 201, Floor 3 room 301 all
-   on the same Monday. Weekends have no assignment on any floor.
+   weekday (Mon–Fri). So a given weekday has one assigned room
+   per floor. Weekends have no assignment on any floor. The
+   actual day-by-day rooms are generated into schedule.json by
+   scripts/build_schedules.py; this file only reads it.
    ============================================================ */
 
 (function (global) {
@@ -62,40 +62,26 @@
     return dow >= 1 && dow <= 5;
   }
 
-  // Number of weekdays strictly between `start` and `target`
-  // (both UTC-midnight Dates, target >= start). start itself
-  // counts as index 0.
-  function weekdayIndexSince(start, target) {
-    let count = 0;
-    const cur = new Date(start.getTime());
-    while (cur.getTime() < target.getTime()) {
-      cur.setUTCDate(cur.getUTCDate() + 1);
-      if (isWeekday(cur)) count++;
-    }
-    return count;
+  // Returns an array, one entry per floor (in rooms.json order):
+  // { floor, room } -- room is null on weekends, before the rotation
+  // started, past the end of the published schedule, or for a floor with
+  // no rooms. Rooms come from schedule.json (scripts/build_schedules.py),
+  // which freezes every day that has already happened, so editing
+  // data/roster.csv never rewrites past duty days.
+  function getAssignmentsForDate(dateStr, data, scheduleData) {
+    const day = (scheduleData && scheduleData.days && scheduleData.days[dateStr]) || {};
+    return data.floors.map((floor) => ({ floor: floor.name, room: day[floor.name] || null }));
   }
 
-  // Returns an array, one entry per floor: { floor, room } —
-  // room is null if the date is a weekend, before rotationStart,
-  // or that floor has no rooms configured.
-  function getAssignmentsForDate(dateStr, data) {
-    const target = parseDateStr(dateStr);
-    const weekday = isWeekday(target);
-    const start = parseDateStr(data.rotationStart);
-    const started = target.getTime() >= start.getTime();
-    const idx = weekday && started ? weekdayIndexSince(start, target) : null;
-
-    return data.floors.map((floor) => {
-      if (idx === null || floor.rooms.length === 0) {
-        return { floor: floor.name, room: null };
-      }
-      return { floor: floor.name, room: floor.rooms[idx % floor.rooms.length] };
-    });
+  // True if dateStr is past the last day schedule.json covers yet (it is
+  // generated through the end of next month).
+  function isBeyondSchedule(dateStr, scheduleData) {
+    return !!(scheduleData && scheduleData.generatedThrough && dateStr > scheduleData.generatedThrough);
   }
 
   // Convenience: just this one floor's assignment for a date.
-  function getAssignmentForFloor(dateStr, data, floorName) {
-    return getAssignmentsForDate(dateStr, data).find((a) => a.floor === floorName) || null;
+  function getAssignmentForFloor(dateStr, data, scheduleData, floorName) {
+    return getAssignmentsForDate(dateStr, data, scheduleData).find((a) => a.floor === floorName) || null;
   }
 
   // completionsData is the parsed modules/roster/completions.json.
@@ -146,13 +132,54 @@
       .sort((a, b) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0));
   }
 
+  // Link to the duty-complete Google Form with the floor and duty day
+  // already filled in (completions.json "prefill", see
+  // data/completions-config.json). Falls back to the plain form link when
+  // the entry ids aren't configured, and to "" when there's no form.
+  function buildReportUrl(completionsData, floorName, dateStr) {
+    const formUrl = (completionsData && completionsData.formUrl) || "";
+    const prefill = (completionsData && completionsData.prefill) || {};
+    if (!formUrl || !prefill.floorEntryId) return formUrl;
+    const url = new URL(formUrl);
+    url.search = "";
+    url.searchParams.set("usp", "pp_url");
+    url.searchParams.set(prefill.floorEntryId, floorName);
+    if (prefill.dutyDayEntryId && dateStr) url.searchParams.set(prefill.dutyDayEntryId, dateStr);
+    return url.toString();
+  }
+
+  // Duty days in the make-up window (completions.json "makeUpWindowDays",
+  // before today) that nobody reported done and that weren't covered by
+  // leave/TDY. Oldest first: [{ date, floor, room }].
+  function getMissedDuties(roomsData, scheduleData, completionsData, completionsIndex, unavailabilityIndex, today) {
+    const configured = completionsData && completionsData.makeUpWindowDays;
+    const windowDays = typeof configured === "number" ? configured : 7;
+    const todayDate = parseDateStr(today);
+    const missed = [];
+    for (let back = windowDays; back >= 1; back--) {
+      const d = new Date(todayDate.getTime());
+      d.setUTCDate(d.getUTCDate() - back);
+      const dateStr = toDateStr(d);
+      getAssignmentsForDate(dateStr, roomsData, scheduleData).forEach((a) => {
+        if (!a.room) return;
+        if (getCompletion(completionsIndex, a.room, dateStr)) return;
+        if (getUnavailability(unavailabilityIndex, a.room, dateStr)) return;
+        missed.push({ date: dateStr, floor: a.floor, room: a.room });
+      });
+    }
+    return missed;
+  }
+
   global.RosterLogic = {
+    buildReportUrl,
+    getMissedDuties,
     parseDateStr,
     toDateStr,
     todayStr,
     isWeekday,
     getAssignmentsForDate,
     getAssignmentForFloor,
+    isBeyondSchedule,
     buildCompletionsIndex,
     getCompletion,
     buildUnavailabilityIndex,

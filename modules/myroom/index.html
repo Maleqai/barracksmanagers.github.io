@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Room — Barracks Manager Automation</title>
+  <link rel="stylesheet" href="../../assets/css/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div>
+        <h1>🚪 My Room</h1>
+        <p class="tagline">Your next duties, all in one place</p>
+      </div>
+      <nav><a href="../../index.html">Dashboard</a></nav>
+    </div>
+  </header>
+
+  <main>
+    <a class="back-link" href="../../index.html">&larr; Back to dashboard</a>
+
+    <form class="card myroom-picker" id="roomForm">
+      <label for="roomInput">Your room number</label>
+      <div class="myroom-picker-row">
+        <input id="roomInput" name="room" type="text" inputmode="numeric" autocomplete="off" list="roomOptions" placeholder="e.g. 212" required />
+        <datalist id="roomOptions"></datalist>
+        <button type="submit" class="mark-done-btn">Show my duties</button>
+      </div>
+      <p class="hint" id="roomError" hidden></p>
+      <p class="hint">Saved on this device only, so next time it opens straight to your room.</p>
+    </form>
+
+    <div id="roomView" hidden>
+      <div class="card myroom-card">
+        <h2 class="section-title" id="roomTitle"></h2>
+        <ul class="today-status-list" id="todayList"></ul>
+      </div>
+
+      <div class="card myroom-card" id="missedCard" hidden>
+        <h2 class="section-title">Missed duties you can still make up</h2>
+        <p class="hint">Not reported done yet. If you made it up, report it and it's credited to the original day.</p>
+        <ul class="today-status-list" id="missedList"></ul>
+      </div>
+
+      <div class="card myroom-card">
+        <h2 class="section-title">Your next cleaning days</h2>
+        <ul class="myroom-duty-list" id="nextDuties"></ul>
+      </div>
+
+      <div class="card myroom-card">
+        <h2 class="section-title">Area beautification</h2>
+        <p id="beautStatus"></p>
+      </div>
+
+      <div class="card myroom-card">
+        <h2 class="section-title">Leave/TDY</h2>
+        <ul class="today-status-list" id="leaveList"></ul>
+        <div id="leaveReport"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>Tip: bookmark this page, or open <code>modules/myroom/?room=212</code> (with your room) to jump straight to your duties.</p>
+  </footer>
+
+  <script src="../roster/roster-logic.js"></script>
+  <script src="../beautification/beautification-logic.js"></script>
+  <script src="myroom.js"></script>
+</body>
+</html>

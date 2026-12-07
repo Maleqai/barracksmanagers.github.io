@@ -36,6 +36,12 @@
       .join("");
   }
 
+  function escapeHtml(s) {
+    const div = document.createElement("div");
+    div.textContent = s == null ? "" : String(s);
+    return div.innerHTML.replace(/"/g, "&quot;");
+  }
+
   function formatTime(isoTimestamp) {
     // See modules/roster/roster.js for why no timezone conversion happens here.
     const d = new Date(isoTimestamp);
@@ -68,24 +74,26 @@
         if (assigned.length > 0) {
           list.innerHTML = assigned
             .map((a) => {
+              const label = `<strong>${escapeHtml(a.floor)}:</strong> Room ${escapeHtml(a.room)}`;
               const unavailable = window.RosterLogic.getUnavailability(unavailabilityIndex, a.room, today);
               if (unavailable) {
-                return `<li><strong>${a.floor}:</strong> Room ${a.room} — <span class="mini-unavailable">🧳 Unavailable</span></li>`;
+                return `<li>${label} — <span class="mini-unavailable">🧳 Unavailable</span></li>`;
               }
               const completion = window.RosterLogic.getCompletion(completionsIndex, a.room, today);
-              const status = completion
-                ? `<span class="mini-done">✓ Done ${formatTime(completion.timestamp)}</span>`
-                : `<span class="mini-pending">Not yet done</span>`;
-              return `<li><strong>${a.floor}:</strong> Room ${a.room} — ${status}</li>`;
+              if (completion) {
+                return `<li>${label} — <span class="mini-done">✓ Done ${escapeHtml(formatTime(completion.timestamp))}</span></li>`;
+              }
+              const href = window.RosterLogic.buildReportUrl(completionsData, a.floor, today);
+              const button = href
+                ? ` <a class="mark-done-btn" href="${escapeHtml(href)}" target="_blank" rel="noopener">Mark done</a>`
+                : "";
+              return `<li>${label} — <span class="mini-pending">Not yet done</span>${button}</li>`;
             })
             .join("");
         } else {
           list.innerHTML = `<li>No duty today — weekend, or rotation hasn't started yet.</li>`;
         }
-
-        if (completionsData.formUrl) {
-          list.innerHTML += `<li><a href="${completionsData.formUrl}" target="_blank" rel="noopener">Report your floor's duty &rarr;</a></li>`;
-        }
+        list.innerHTML += `<li><a href="modules/myroom/index.html">When is my room up? &rarr;</a></li>`;
       })
       .catch(() => {
         document.getElementById("todayDuty").innerHTML = "<li>Unavailable</li>";

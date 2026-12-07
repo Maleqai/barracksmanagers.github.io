@@ -35,6 +35,14 @@ DATA = ROOT / "data"
 # Must match the Google Form question text exactly (see data/README.md).
 FLOOR_QUESTION_HEADER = "Which floor's duty are you confirming as complete?"
 TIMESTAMP_HEADER = "Timestamp"
+# Optional Date question. When answered, the submission is credited to that
+# duty day (a make-up for a missed day); when blank or missing from the
+# form, it counts for the day it was submitted.
+DUTY_DAY_HEADER = "Which duty day are you completing?"
+
+# How many days back a missed duty can still be made up. Overridable with
+# "makeUpWindowDays" in data/completions-config.json.
+DEFAULT_MAKE_UP_WINDOW_DAYS = 7
 
 # How far back to keep completions in the published JSON. Full history
 # always remains in the Google Sheet itself -- this just keeps the file
@@ -43,6 +51,12 @@ RETENTION_DAYS = 60
 
 # Common formats Google Sheets writes timestamps in, depending on the
 # sheet's locale. Tried in order; first match wins.
+DATE_FORMATS = [
+    "%m/%d/%Y",
+    "%Y-%m-%d",
+    "%d/%m/%Y",
+]
+
 TIMESTAMP_FORMATS = [
     "%m/%d/%Y %H:%M:%S",
     "%m/%d/%Y %I:%M:%S %p",
@@ -96,6 +110,40 @@ def parse_timestamp(raw):
     return None
 
 
+def parse_date_cell(raw):
+    raw = (raw or "").strip()
+    for fmt in DATE_FORMATS:
+        try:
+            return datetime.strptime(raw, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def prefill_entry_ids(config):
+    """Google Form entry ids for the floor and duty-day questions, so the
+    site can link straight to a form with both already filled in. Taken
+    from "prefill" in the config if set, otherwise worked out from
+    "prefilledLinkExample" (a link from the form's "Get pre-filled link":
+    the entry answered with a floor name is the floor question, the one
+    answered with a date is the duty day)."""
+    from urllib.parse import parse_qsl, urlsplit
+
+    prefill = config.get("prefill") or {}
+    floor_id = (prefill.get("floorEntryId") or "").strip()
+    day_id = (prefill.get("dutyDayEntryId") or "").strip()
+    example = (config.get("prefilledLinkExample") or "").strip()
+    if example and not (floor_id and day_id):
+        for key, value in parse_qsl(urlsplit(example).query):
+            if not key.startswith("entry."):
+                continue
+            if parse_date_cell(value):
+                day_id = day_id or key
+            elif value.lower().startswith("floor"):
+                floor_id = floor_id or key
+    return {"floorEntryId": floor_id, "dutyDayEntryId": day_id}
+
+
 def split_floor_answer(raw):
     """One response can confirm several floors: if the Form question is a
     checkbox question, Google writes every ticked option into one cell,
@@ -115,7 +163,7 @@ def fetch_csv(url):
     return list(csv.DictReader(io.StringIO(text)))
 
 
-def build_completions(rows, rooms_data, schedule):
+def build_completions(rows, rooms_data, schedule, make_up_window_days=DEFAULT_MAKE_UP_WINDOW_DAYS):
     if not rows:
         return []
 
@@ -146,32 +194,56 @@ def build_completions(rows, rooms_data, schedule):
             continue
 
         submission_date = ts.date()
+        duty_date = submission_date
+        duty_raw = (row.get(DUTY_DAY_HEADER) or "").strip()
+        if duty_raw:
+            duty_date = parse_date_cell(duty_raw)
+            if duty_date is None:
+                print(f"WARNING: row {i}: couldn't read duty day '{duty_raw}', skipping.", file=sys.stderr)
+                skipped += 1
+                continue
+            days_late = (submission_date - duty_date).days
+            if days_late < 0 or days_late > make_up_window_days:
+                print(
+                    f"WARNING: row {i}: duty day {duty_date} is "
+                    + ("after" if days_late < 0 else f"more than {make_up_window_days} days before")
+                    + f" the submission ({submission_date}), skipping.",
+                    file=sys.stderr,
+                )
+                skipped += 1
+                continue
+
         for floor in floors:
             if floor not in valid_floors:
                 print(f"WARNING: row {i}: '{floor}' isn't a known floor, skipping it.", file=sys.stderr)
                 skipped += 1
                 continue
 
-            room = assigned_room_for(floor, submission_date, schedule)
+            room = assigned_room_for(floor, duty_date, schedule)
             if room is None:
                 print(
-                    f"WARNING: row {i}: {floor} had no duty assigned on {submission_date} "
+                    f"WARNING: row {i}: {floor} had no duty assigned on {duty_date} "
                     "(weekend or before rotation start), skipping it.",
                     file=sys.stderr,
                 )
                 skipped += 1
                 continue
 
-            key = (room, submission_date.isoformat())
+            key = (room, duty_date.isoformat())
             existing = latest.get(key)
-            if existing is None or ts.isoformat() > existing["timestamp"]:
-                latest[key] = {
+            # Keep the first report for a day: a later duplicate shouldn't
+            # turn an on-time duty into a "made up" one.
+            if existing is None or ts.isoformat() < existing["timestamp"]:
+                record = {
                     "room": room,
                     "floor": floor,
-                    "date": submission_date.isoformat(),
+                    "date": duty_date.isoformat(),
                     "timestamp": ts.isoformat(),
                     "note": note,
                 }
+                if duty_date != submission_date:
+                    record["madeUpOn"] = submission_date.isoformat()
+                latest[key] = record
 
     print(f"Parsed {len(rows)} response rows, {skipped} skipped, {len(latest)} unique room/date completions.")
 
@@ -195,6 +267,8 @@ def completions_unchanged(path, output):
     return (
         current.get("completions") == output["completions"]
         and current.get("formUrl") == output["formUrl"]
+        and current.get("prefill") == output["prefill"]
+        and current.get("makeUpWindowDays") == output["makeUpWindowDays"]
     )
 
 
@@ -212,6 +286,10 @@ def main():
     config = json.loads(config_path.read_text(encoding="utf-8"))
     url = (config.get("formResponsesCsvUrl") or "").strip()
     form_url = (config.get("formUrl") or "").strip()
+    make_up_window_days = config.get("makeUpWindowDays", DEFAULT_MAKE_UP_WINDOW_DAYS)
+    if not isinstance(make_up_window_days, int) or make_up_window_days < 0:
+        print("ERROR: data/completions-config.json: 'makeUpWindowDays' must be a whole number >= 0.", file=sys.stderr)
+        sys.exit(1)
 
     output = {
         "_comment": (
@@ -220,6 +298,8 @@ def main():
         ),
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "formUrl": form_url,
+        "prefill": prefill_entry_ids(config),
+        "makeUpWindowDays": make_up_window_days,
         "completions": [],
     }
 
@@ -231,7 +311,7 @@ def main():
     try:
         rooms_data = load_rooms()
         rows = fetch_csv(url)
-        output["completions"] = build_completions(rows, rooms_data, load_schedule())
+        output["completions"] = build_completions(rows, rooms_data, load_schedule(), make_up_window_days)
     except SyncError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)

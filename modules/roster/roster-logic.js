@@ -132,7 +132,47 @@
       .sort((a, b) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0));
   }
 
+  // Link to the duty-complete Google Form with the floor and duty day
+  // already filled in (completions.json "prefill", see
+  // data/completions-config.json). Falls back to the plain form link when
+  // the entry ids aren't configured, and to "" when there's no form.
+  function buildReportUrl(completionsData, floorName, dateStr) {
+    const formUrl = (completionsData && completionsData.formUrl) || "";
+    const prefill = (completionsData && completionsData.prefill) || {};
+    if (!formUrl || !prefill.floorEntryId) return formUrl;
+    const url = new URL(formUrl);
+    url.search = "";
+    url.searchParams.set("usp", "pp_url");
+    url.searchParams.set(prefill.floorEntryId, floorName);
+    if (prefill.dutyDayEntryId && dateStr) url.searchParams.set(prefill.dutyDayEntryId, dateStr);
+    return url.toString();
+  }
+
+  // Duty days in the make-up window (completions.json "makeUpWindowDays",
+  // before today) that nobody reported done and that weren't covered by
+  // leave/TDY. Oldest first: [{ date, floor, room }].
+  function getMissedDuties(roomsData, scheduleData, completionsData, completionsIndex, unavailabilityIndex, today) {
+    const configured = completionsData && completionsData.makeUpWindowDays;
+    const windowDays = typeof configured === "number" ? configured : 7;
+    const todayDate = parseDateStr(today);
+    const missed = [];
+    for (let back = windowDays; back >= 1; back--) {
+      const d = new Date(todayDate.getTime());
+      d.setUTCDate(d.getUTCDate() - back);
+      const dateStr = toDateStr(d);
+      getAssignmentsForDate(dateStr, roomsData, scheduleData).forEach((a) => {
+        if (!a.room) return;
+        if (getCompletion(completionsIndex, a.room, dateStr)) return;
+        if (getUnavailability(unavailabilityIndex, a.room, dateStr)) return;
+        missed.push({ date: dateStr, floor: a.floor, room: a.room });
+      });
+    }
+    return missed;
+  }
+
   global.RosterLogic = {
+    buildReportUrl,
+    getMissedDuties,
     parseDateStr,
     toDateStr,
     todayStr,

@@ -1,0 +1,44 @@
+name: Checks
+
+# Runs on every pull request (and can be run by hand from the Actions tab).
+# Read-only: it never commits. It catches a broken script, a failing test or
+# a data/ edit that won't build before it reaches main, where the sync
+# workflows would otherwise fail on the live site's data.
+
+on:
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Python tests
+        run: python3 -m unittest discover -s tests/python -t tests/python
+
+      - name: JavaScript tests
+        run: node --test tests/js/*.test.js
+
+      - name: JavaScript syntax
+        run: for f in assets/js/*.js modules/*/*.js; do node --check "$f" || exit 1; done
+
+      - name: Data builds (same steps as sync-data.yml, nothing is committed)
+        run: |
+          python3 scripts/build_data.py
+          python3 scripts/build_schedules.py

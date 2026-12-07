@@ -31,7 +31,11 @@
       .join("");
   }
 
-  B.fetchJson("draws.json")
+  B.loadBuilding("../../")
+    .then((building) => {
+      B.renderBuildingSwitch(building);
+      return B.fetchJson(building.data("beautification", "draws.json"));
+    })
     .then((draws) => {
       // Today in the barracks' timezone, so the "next" draw doesn't flip
       // to the following one at 7-8 PM Eastern.

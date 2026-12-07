@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Pulls "I'll be on leave/TDY" reports from a Google Form's published response
-sheet and turns them into modules/roster/unavailability.json -- the file the
-roster page (and dashboard) read to flag a room that can't complete its
+sheet and turns them into modules/roster/<building>/unavailability.json
+(one per building in data/buildings.csv) -- the file the roster page (and dashboard) read to flag a room that can't complete its
 cleaning duty for a date range.
 
 Why a Google Form: same reasoning as scripts/sync_completions.py -- no
@@ -17,7 +17,8 @@ or skip that day's rotation -- the assignment itself is untouched.
 
 Setup (see data/README.md for the full walkthrough): create the Form, link
 it to a Sheet, publish that Sheet's response tab to the web as CSV, and put
-that URL in data/unavailability-config.json's "formResponsesCsvUrl". Until
+that URL in data/buildings/<building>/unavailability-config.json's
+"formResponsesCsvUrl". Until
 that's filled in, this script just writes an empty unavailability list
 rather than failing.
 
@@ -28,7 +29,8 @@ import sys
 from datetime import datetime, timezone
 
 from lib import ScriptError
-from lib.files import DATA, ROOMS_PATH, UNAVAILABILITY_PATH, load_json, write_json_if_changed
+from lib.buildings import load_buildings
+from lib.files import load_json, rel, to_json_text, write_all_if_changed
 from lib.rooms import room_to_floor
 from lib.sheets import fetch_csv, parse_date_cell, parse_timestamp, read_form_config
 
@@ -127,8 +129,9 @@ def build_unavailable(rows, rooms_data):
     return entries
 
 
-def main():
-    _config, url, form_url = read_form_config(DATA / "unavailability-config.json")
+def sync_building(building):
+    config_path = building.data / "unavailability-config.json"
+    _config, url, form_url = read_form_config(config_path)
 
     output = {
         "_comment": (
@@ -142,11 +145,27 @@ def main():
 
     if url:
         rows = fetch_csv(url)
-        output["unavailable"] = build_unavailable(rows, load_json(ROOMS_PATH))
+        output["unavailable"] = build_unavailable(rows, load_json(building.module_path("roster", "rooms.json")))
     else:
-        print("data/unavailability-config.json: formResponsesCsvUrl is empty -- publishing an empty unavailability list.")
+        print(f"{rel(config_path)}: formResponsesCsvUrl is empty -- publishing an empty unavailability list.")
 
-    write_json_if_changed(UNAVAILABILITY_PATH, output, ignore_keys=("generatedAt",))
+    write_all_if_changed(
+        building.output_paths("roster", "unavailability.json"), to_json_text(output), ignore_keys=("generatedAt",)
+    )
+
+
+def main():
+    """Syncs every building; one building's broken Form link doesn't stop
+    the others, but the run still fails so the problem gets noticed."""
+    failed = []
+    for building in load_buildings():
+        try:
+            sync_building(building)
+        except ScriptError as e:
+            print(f"ERROR ({building.name}): {e}", file=sys.stderr)
+            failed.append(building.name)
+    if failed:
+        raise ScriptError(f"Couldn't sync: {', '.join(failed)}")
 
 
 if __name__ == "__main__":

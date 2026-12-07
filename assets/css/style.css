@@ -1526,3 +1526,17 @@ body:has(main.wide) .site-header .header-inner {
   font-family: inherit;
   font-weight: 700;
 }
+
+/* Building picker in the page header (core.js renderBuildingSwitch); only
+   shown when the site serves more than one building. */
+.building-switch select {
+  min-height: var(--tap);
+  margin-top: 0.5rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}

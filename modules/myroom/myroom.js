@@ -219,16 +219,23 @@
     showRoom(input.value);
   });
 
-  Promise.all([
-    B.fetchJson("../roster/rooms.json"),
-    B.fetchJson("../roster/schedule.json"),
-    B.fetchJson("../roster/tasks.json"),
-    B.fetchJson("../roster/completions.json"),
-    B.fetchJson("../roster/unavailability.json"),
-    B.fetchJson("../beautification/draws.json"),
-    // Optional: without it the page just shows no vacant/renovation notice.
-    B.fetchJson(`../../${B.REGISTRY_PATH}`).catch(() => null),
-  ])
+  B.loadBuilding("../../")
+    .then((building) => {
+      B.renderBuildingSwitch(building);
+      const roster = (name) => B.fetchJson(building.data("roster", name));
+      // A new building has no completions or leave reports until its first
+      // hourly sync, so those two start empty instead of failing the page.
+      return Promise.all([
+        roster("rooms.json"),
+        roster("schedule.json"),
+        roster("tasks.json"),
+        roster("completions.json").catch(() => ({ completions: [] })),
+        roster("unavailability.json").catch(() => ({ unavailable: [] })),
+        B.fetchJson(building.data("beautification", "draws.json")),
+        // Optional: without it the page just shows no vacant/renovation notice.
+        B.fetchJson(building.site("registry.json")).catch(() => null),
+      ]);
+    })
     .then(([rooms, schedule, tasks, completions, unavailability, draws, registry]) => {
       data = {
         rooms, schedule, tasks, completions, unavailability, draws, registry,

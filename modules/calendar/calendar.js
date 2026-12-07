@@ -150,13 +150,16 @@
     renderCalendar();
   });
 
-  // rooms.json is only read for the timezone; if it can't load, fall back
-  // to the viewer's own local date rather than hiding the calendar.
-  const timeZoneLoad = B.fetchJson("../roster/rooms.json")
-    .then((rooms) => rooms.timezone || "")
-    .catch(() => "");
-
-  Promise.all([B.fetchJson("events.json"), timeZoneLoad])
+  // The registry is only read for the timezone; if it can't load, fall
+  // back to the viewer's own local date rather than hiding the calendar.
+  B.loadBuilding("../../")
+    .then((building) => {
+      B.renderBuildingSwitch(building);
+      const timeZoneLoad = B.fetchJson(building.site("registry.json"))
+        .then((registry) => registry.timezone || "")
+        .catch(() => "");
+      return Promise.all([B.fetchJson(building.data("calendar", "events.json")), timeZoneLoad]);
+    })
     .then(([data, timeZone]) => {
       barracksTimeZone = timeZone;
       jumpToToday();

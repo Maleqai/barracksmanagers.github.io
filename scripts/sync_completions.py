@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Pulls "duty complete" confirmations from a Google Form's published response
-sheet and turns them into modules/roster/completions.json -- the file the
-roster page reads to show a checkmark next to a room that's confirmed done.
+sheet and turns them into modules/roster/<building>/completions.json (one
+per building in data/buildings.csv) -- the file the roster page reads to show a checkmark next to a room that's confirmed done.
 
 Why a Google Form: residents mark their duty complete there (no login, easy
 to reach via a QR code posted in the hallway); this script -- run on a
@@ -12,7 +12,8 @@ submission only counts if that floor really was on duty that day).
 
 Setup (see data/README.md for the full walkthrough): create the Form, link
 it to a Sheet, publish that Sheet's response tab to the web as CSV, and put
-that URL in data/completions-config.json's "formResponsesCsvUrl". Until
+that URL in data/buildings/<building>/completions-config.json's
+"formResponsesCsvUrl". Until
 that's filled in, this script just writes an empty completions list rather
 than failing.
 
@@ -24,7 +25,8 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl, urlsplit
 
 from lib import ScriptError
-from lib.files import COMPLETIONS_PATH, DATA, ROOMS_PATH, SCHEDULE_PATH, load_json, write_json_if_changed
+from lib.buildings import load_buildings
+from lib.files import load_json, rel, to_json_text, write_all_if_changed
 from lib.sheets import fetch_csv, parse_date_cell, parse_timestamp, read_form_config
 
 # Must match the Google Form question text exactly (see data/README.md).
@@ -39,7 +41,7 @@ DUTY_DAY_HEADER_ALIASES = ["What day are you completing for?"]
 
 # How many business days (Mon-Fri) after a missed duty it can still be made
 # up: 2 means a Thursday duty can be reported through the following Monday.
-# Overridable with "makeUpBusinessDays" in data/completions-config.json.
+# Overridable with "makeUpBusinessDays" in each building's completions-config.json.
 DEFAULT_MAKE_UP_BUSINESS_DAYS = 2
 
 # How far back to keep completions in the published JSON. Full history
@@ -56,11 +58,14 @@ def parse_date_str(s):
     return datetime(y, m, d, tzinfo=timezone.utc).date()
 
 
-def load_schedule():
-    """modules/roster/schedule.json (scripts/build_schedules.py): the frozen
-    day-by-day roster, so a past submission is always credited to the room
-    that was actually on duty that day, even after data/roster.csv changes."""
-    return load_json(SCHEDULE_PATH, hint="run scripts/build_data.py and scripts/build_schedules.py first.")
+def load_schedule(building):
+    """modules/roster/<building>/schedule.json (scripts/build_schedules.py):
+    the frozen day-by-day roster, so a past submission is always credited to
+    the room that was actually on duty that day, even after roster.csv changes."""
+    return load_json(
+        building.module_path("roster", "schedule.json"),
+        hint="run scripts/build_data.py and scripts/build_schedules.py first.",
+    )
 
 
 def assigned_room_for(floor_name, target_date, schedule):
@@ -224,11 +229,12 @@ def build_completions(rows, rooms_data, schedule, make_up_business_days=DEFAULT_
     return completions
 
 
-def main():
-    config, url, form_url = read_form_config(DATA / "completions-config.json")
+def sync_building(building):
+    config_path = building.data / "completions-config.json"
+    config, url, form_url = read_form_config(config_path)
     make_up_business_days = config.get("makeUpBusinessDays", DEFAULT_MAKE_UP_BUSINESS_DAYS)
     if not isinstance(make_up_business_days, int) or make_up_business_days < 0:
-        raise SyncError("data/completions-config.json: 'makeUpBusinessDays' must be a whole number >= 0.")
+        raise SyncError(f"{rel(config_path)}: 'makeUpBusinessDays' must be a whole number >= 0.")
 
     output = {
         "_comment": (
@@ -244,11 +250,28 @@ def main():
 
     if url:
         rows = fetch_csv(url)
-        output["completions"] = build_completions(rows, load_json(ROOMS_PATH), load_schedule(), make_up_business_days)
+        rooms_data = load_json(building.module_path("roster", "rooms.json"))
+        output["completions"] = build_completions(rows, rooms_data, load_schedule(building), make_up_business_days)
     else:
-        print("data/completions-config.json: formResponsesCsvUrl is empty -- publishing an empty completions list.")
+        print(f"{rel(config_path)}: formResponsesCsvUrl is empty -- publishing an empty completions list.")
 
-    write_json_if_changed(COMPLETIONS_PATH, output, ignore_keys=("generatedAt",))
+    write_all_if_changed(
+        building.output_paths("roster", "completions.json"), to_json_text(output), ignore_keys=("generatedAt",)
+    )
+
+
+def main():
+    """Syncs every building; one building's broken Form link doesn't stop
+    the others, but the run still fails so the problem gets noticed."""
+    failed = []
+    for building in load_buildings():
+        try:
+            sync_building(building)
+        except ScriptError as e:
+            print(f"ERROR ({building.name}): {e}", file=sys.stderr)
+            failed.append(building.name)
+    if failed:
+        raise SyncError(f"Couldn't sync: {', '.join(failed)}")
 
 
 if __name__ == "__main__":

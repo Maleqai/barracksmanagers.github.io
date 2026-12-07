@@ -26,6 +26,28 @@ class CleaningScheduleTest(unittest.TestCase):
         future = [d for d in second if d > today.isoformat()]
         self.assertTrue(all(second[d]["Floor 1"] != "102" for d in future))
 
+    def test_out_of_service_rooms_are_skipped_then_rejoin(self):
+        # Mon Jan 12 would be 102; it's under renovation Jan 12-13.
+        status = [{"room": "102", "status": "renovation", "from": "2026-01-12", "until": "2026-01-13"}]
+        days = bs.build_cleaning_schedule(ROOMS, None, date(2026, 1, 9), status)
+        floor1 = [days[d]["Floor 1"] for d in ["2026-01-12", "2026-01-13", "2026-01-14", "2026-01-15"]]
+        self.assertEqual(floor1, ["103", "101", "102", "103"])
+
+    def test_status_never_rewrites_past_days(self):
+        today = date(2026, 1, 14)
+        first = bs.build_cleaning_schedule(ROOMS, None, today)
+        status = [{"room": "101", "status": "vacant", "from": "2026-01-01", "until": ""}]
+        second = bs.build_cleaning_schedule(ROOMS, {"days": first}, today, status)
+        past = [d for d in first if d <= today.isoformat()]
+        self.assertEqual({d: second[d] for d in past}, {d: first[d] for d in past})
+        self.assertTrue(all(second[d]["Floor 1"] != "101" for d in second if d > today.isoformat()))
+
+    def test_a_floor_with_every_room_out_has_no_duty(self):
+        status = [{"room": r, "status": "vacant", "from": "2026-01-12", "until": "2026-01-12"} for r in ["201", "202"]]
+        days = bs.build_cleaning_schedule(ROOMS, None, date(2026, 1, 9), status)
+        self.assertNotIn("Floor 2", days["2026-01-12"])
+        self.assertIn("Floor 2", days["2026-01-13"])
+
 
 class DrawsTest(unittest.TestCase):
     CONFIG = {
@@ -50,6 +72,11 @@ class DrawsTest(unittest.TestCase):
         away = {"unavailable": [{"room": "101", "startDate": "2026-01-01", "endDate": "2026-03-01"}]}
         draws = bs.build_draws(self.CONFIG, None, away, date(2026, 1, 2))
         self.assertTrue(all("101" not in d["rooms"] for d in draws if d["date"] <= "2026-03-01"))
+
+    def test_vacant_rooms_sit_out(self):
+        status = [{"room": "202", "status": "vacant", "from": "2026-01-01", "until": ""}]
+        draws = bs.build_draws(self.CONFIG, None, None, date(2026, 1, 2), status)
+        self.assertTrue(all("202" not in d["rooms"] for d in draws))
 
     def test_same_inputs_give_the_same_draws(self):
         a = bs.build_draws(self.CONFIG, None, None, date(2026, 1, 2))

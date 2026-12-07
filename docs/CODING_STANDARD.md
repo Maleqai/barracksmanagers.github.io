@@ -42,6 +42,7 @@ modules/<id>/index.html              A module's page
 modules/<id>/<id>.js                 That page's rendering (DOM code)
 modules/<id>/<id>-logic.js           That module's pure logic (no DOM), if others need it
 modules/<id>/*.json                  Generated data the page reads
+site-data/                           Generated data shared by several modules
 data/                                Hand-edited inputs (CSV or JSON)
 scripts/<verb>_<thing>.py            One script per pipeline job
 scripts/lib/                         Shared Python helpers
@@ -57,9 +58,11 @@ If two pages need the same helper, it goes there, not in a copy.
 **Module boundaries.** A module page never loads another module's page
 script (`<id>.js`). Logic another page needs goes in `<id>-logic.js` as pure
 functions; only the shell pages (Today, My room) load other modules' logic
-files. A module may read another module's *generated JSON* read-only when
-it's shared data: today that is `modules/roster/rooms.json` for the room
-list and the barracks timezone.
+files. Data more than one module needs is generated into `site-data/`
+(today `site-data/registry.json`: rooms, floors, timezone, and each room's
+vacant/renovation periods), which any page or script may read. Until every
+page has moved over, `modules/roster/rooms.json` is also still read
+read-only for the room list and timezone; new code reads `site-data/`.
 
 **Naming**
 

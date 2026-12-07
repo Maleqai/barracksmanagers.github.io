@@ -99,6 +99,7 @@
   //   "weekdayShort" Tue, Dec 8
   //   "weekday"      Tuesday, Dec 8
   //   "weekdayLong"  Tuesday, December 8
+  //   "short"        Dec 8
   //   "medium"       Dec 8, 2026
   //   "long"         Tuesday, December 8, 2026
   function formatDate(dateStr, style) {
@@ -111,6 +112,7 @@
       case "weekdayShort": return `${short(day)}, ${short(month)} ${date}`;
       case "weekday": return `${day}, ${short(month)} ${date}`;
       case "weekdayLong": return `${day}, ${month} ${date}`;
+      case "short": return `${short(month)} ${date}`;
       case "medium": return `${short(month)} ${date}, ${year}`;
       case "long": return `${day}, ${month} ${date}, ${year}`;
       default: throw new Error(`Unknown date style "${style}"`);
@@ -189,7 +191,33 @@
     });
   }
 
+  // ------------------------------------------------------------ rooms
+
+  // site-data/registry.json is the room list every module shares, with
+  // each room's vacant/renovation periods (data/room-status.csv). Pages
+  // that show a room load it optionally: an old cached page or a missing
+  // file just means no status badges.
+  const REGISTRY_PATH = "site-data/registry.json";
+
+  // The vacant/renovation period covering room on dateStr, or null:
+  // { room, floor, status: "vacant" | "renovation", from, until, note }.
+  // An "until" of "" means no end date yet.
+  function roomStatusOn(registry, room, dateStr) {
+    const periods = (registry && registry.roomStatus) || [];
+    return periods.find((p) => p.room === room && p.from <= dateStr && (!p.until || dateStr <= p.until)) || null;
+  }
+
+  // "Vacant" / "Under renovation", plus "until Dec 31" when it has an end.
+  function roomStatusLabel(period) {
+    if (!period) return "";
+    const name = period.status === "renovation" ? "Under renovation" : "Vacant";
+    return period.until ? `${name} until ${formatDate(period.until, "short")}` : name;
+  }
+
   global.Barracks = {
+    REGISTRY_PATH,
+    roomStatusOn,
+    roomStatusLabel,
     DAY_NAMES,
     MONTH_NAMES,
     parseDate,

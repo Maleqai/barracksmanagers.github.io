@@ -23,6 +23,7 @@
   let completionsData = null;
   let completionsIndex = new Map();
   let unavailabilityData = null;
+  let registryData = null; // site-data/registry.json: vacant/renovation periods
   let unavailabilityIndex = new Map();
   let viewYear = null;
   let viewMonth = null; // 0-indexed
@@ -259,9 +260,14 @@
 
       const ul = el("ul");
       floor.rooms.forEach((room) => {
+        const outOfService = B.roomStatusOn(registryData, room, todayString);
         const unavailable = RL.getUnavailability(unavailabilityIndex, room, todayString);
         const li = el("li");
-        if (unavailable) {
+        if (outOfService) {
+          li.textContent = `Room ${room}: ${B.roomStatusLabel(outOfService)}`;
+          li.className = "is-out-of-service";
+          if (outOfService.note) li.title = outOfService.note;
+        } else if (unavailable) {
           li.textContent = `Room ${room}, away through ${B.formatDate(unavailable.endDate, "medium")}`;
           li.className = "is-unavailable";
           li.title = `Away on leave or TDY ${B.formatDate(unavailable.startDate, "medium")} to ${B.formatDate(unavailable.endDate, "medium")}`;
@@ -440,8 +446,11 @@
     B.fetchJson("notes.json"),
     B.fetchJson("completions.json"),
     B.fetchJson("unavailability.json"),
+    // Optional: without it the page just shows no vacant/renovation badges.
+    B.fetchJson(`../../${B.REGISTRY_PATH}`).catch(() => null),
   ])
-    .then(([rooms, schedule, tasks, notes, completions, unavailability]) => {
+    .then(([rooms, schedule, tasks, notes, completions, unavailability, registry]) => {
+      registryData = registry;
       roomsData = rooms;
       scheduleData = schedule;
       jumpToToday();

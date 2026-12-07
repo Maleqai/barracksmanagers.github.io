@@ -54,6 +54,46 @@ duty, in the new order (a removed room is skipped; a new room takes its
 turn when the rotation reaches it). The schedule is posted through the
 end of next month and extended automatically once a day.
 
+## `buildings.csv`
+
+The building this site serves: `building` is its number as used in links
+(letters, digits or dashes, e.g. `25412`), `name` is how pages show it
+(e.g. `Building 25412`). One row for now; more buildings come with
+multi-building support.
+
+## `room-status.csv` — vacant and renovation rooms
+
+One row per period a room is out of service:
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `room` | yes | Room number, exactly as in `roster.csv` |
+| `status` | yes | `vacant` or `renovation` |
+| `from` | yes | First day, `YYYY-MM-DD` |
+| `until` | no | Last day, `YYYY-MM-DD`; leave blank if there's no end date yet |
+| `note` | no | Short reason shown when hovering the room (no names) |
+
+```
+room,status,from,until,note
+108,renovation,2026-12-08,2027-02-28,Bathroom rebuild
+212,vacant,2026-12-15,,
+```
+
+What it does, from the next sync (within a minute of the commit):
+
+- The room is skipped in the cleaning rotation on the days its period
+  covers: its floor moves on to the next room, and the room rejoins at its
+  usual place when the period ends. Days already past never change.
+- The room sits out area beautification draws during the period.
+- The roster's room list and the room's My Room page show "Vacant" or
+  "Under renovation until Feb 28".
+
+To end a period early, set `until` to the last day it should apply. To
+put a room back in service for good, delete its row. Two periods for the
+same room can't overlap; the sync fails with the line numbers if they do.
+Leave/TDY is separate (residents report it with a Google Form) and never
+moves anyone's cleaning duty.
+
 ## `roster-config.json`
 
 Two settings:

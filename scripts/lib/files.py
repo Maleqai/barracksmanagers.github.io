@@ -8,6 +8,9 @@ from lib import ScriptError
 ROOT = Path(__file__).resolve().parent.parent.parent
 DATA = ROOT / "data"
 MODULES = ROOT / "modules"
+# Generated data more than one module reads (rooms, room status). Pages and
+# scripts read it; only the data workflows write it.
+SITE_DATA = ROOT / "site-data"
 
 ROOMS_PATH = MODULES / "roster" / "rooms.json"
 SCHEDULE_PATH = MODULES / "roster" / "schedule.json"
@@ -15,6 +18,7 @@ UNAVAILABILITY_PATH = MODULES / "roster" / "unavailability.json"
 COMPLETIONS_PATH = MODULES / "roster" / "completions.json"
 BEAUT_CONFIG_PATH = MODULES / "beautification" / "config.json"
 DRAWS_PATH = MODULES / "beautification" / "draws.json"
+REGISTRY_PATH = SITE_DATA / "registry.json"
 
 
 def rel(path):

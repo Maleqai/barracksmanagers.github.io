@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
 Converts the plain CSV/JSON data files in data/ into the JSON files the site
-actually reads (modules/roster/*.json, modules/calendar/events.json, and
-modules/sop/sop.json).
+actually reads (modules/roster/*.json, modules/calendar/events.json,
+modules/sop/sop.json, and site-data/registry.json -- the shared room list
+with each room's vacant/renovation periods from data/room-status.csv).
 
 Why this exists: nobody should have to hand-edit JSON to update the roster
 or calendar. Instead, fill in the CSV templates in data/ (Excel or Google
@@ -22,7 +23,7 @@ import sys
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from lib import ScriptError
-from lib.files import DATA, MODULES, ROOT, write_json
+from lib.files import DATA, MODULES, REGISTRY_PATH, ROOT, write_json
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
 
@@ -39,6 +40,15 @@ def read_csv_rows(path):
     if not rows:
         raise DataError(f"{path.relative_to(ROOT)} has no data rows.")
     return rows
+
+
+def read_optional_csv_rows(path):
+    """Like read_csv_rows, but a file with only its header row (nothing
+    listed yet) is fine and gives []."""
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8-sig") as f:
+        return list(csv.DictReader(f))
 
 
 def _read_roster_rooms():
@@ -116,6 +126,91 @@ def build_roster():
         ],
     }
     return rooms_json
+
+
+# A room that is out of service drops out of future cleaning and grounds
+# rotations for the dates it covers. Leave/TDY is separate (a Google Form,
+# scripts/sync_unavailability.py) and never reassigns cleaning duty.
+ROOM_STATUSES = ("vacant", "renovation")
+
+
+def parse_room_status(rows, room_to_floor):
+    """data/room-status.csv rows -> [{room, floor, status, from, until, note}],
+    sorted by room then start date. "until" may be "" (no end date yet).
+    Raises DataError naming the line for an unknown room, a bad status or
+    date, or two periods for the same room that overlap."""
+    periods = []
+    for i, row in enumerate(rows, start=2):
+        room = (row.get("room") or "").strip()
+        status = (row.get("status") or "").strip().lower()
+        start = (row.get("from") or "").strip()
+        until = (row.get("until") or "").strip()
+        note = (row.get("note") or "").strip()
+        if not any([room, status, start, until, note]):
+            continue  # blank line
+        where = f"data/room-status.csv line {i}"
+        if room not in room_to_floor:
+            raise DataError(f"{where}: room '{room}' isn't in data/roster.csv.")
+        if status not in ROOM_STATUSES:
+            raise DataError(f"{where}: 'status' must be one of {', '.join(ROOM_STATUSES)} (got '{status}').")
+        if not DATE_RE.match(start):
+            raise DataError(f"{where}: 'from' must be a YYYY-MM-DD date (got '{start}').")
+        if until and not DATE_RE.match(until):
+            raise DataError(f"{where}: 'until' must be a YYYY-MM-DD date or blank (got '{until}').")
+        if until and until < start:
+            raise DataError(f"{where}: 'until' ({until}) is before 'from' ({start}).")
+        periods.append({
+            "room": room, "floor": room_to_floor[room], "status": status,
+            "from": start, "until": until, "note": note, "_line": i,
+        })
+
+    periods.sort(key=lambda p: (p["room"], p["from"]))
+    for a, b in zip(periods, periods[1:]):
+        if a["room"] == b["room"] and (not a["until"] or b["from"] <= a["until"]):
+            raise DataError(
+                f"data/room-status.csv lines {a['_line']} and {b['_line']}: room {a['room']} "
+                "has two periods that overlap. End the first one before the second starts."
+            )
+    for p in periods:
+        del p["_line"]
+    return periods
+
+
+def parse_buildings(rows):
+    """data/buildings.csv rows -> [{id, name}]. The site serves one
+    building today; the list is the start of multi-building support."""
+    buildings = []
+    seen = set()
+    for i, row in enumerate(rows, start=2):
+        building_id = (row.get("building") or "").strip()
+        name = (row.get("name") or "").strip() or f"Building {building_id}"
+        if not re.match(r"^[A-Za-z0-9-]+$", building_id):
+            raise DataError(
+                f"data/buildings.csv line {i}: 'building' must be letters, digits or dashes "
+                f"(it's used in links), got '{building_id}'."
+            )
+        if building_id in seen:
+            raise DataError(f"data/buildings.csv line {i}: building '{building_id}' is listed twice.")
+        seen.add(building_id)
+        buildings.append({"id": building_id, "name": name})
+    if len(buildings) != 1:
+        raise DataError("data/buildings.csv: list exactly one building for now (multi-building support is next).")
+    return buildings
+
+
+def build_registry(building, rooms_json, room_status):
+    """site-data/registry.json: the building, the room list every module
+    shares, and each room's vacant/renovation periods."""
+    return {
+        "_comment": (
+            "Generated by scripts/build_data.py from data/buildings.csv, data/roster.csv, "
+            "data/roster-config.json and data/room-status.csv -- do not edit."
+        ),
+        "building": building,
+        "timezone": rooms_json["timezone"],
+        "floors": rooms_json["floors"],
+        "roomStatus": room_status,
+    }
 
 
 def build_roster_tasks():
@@ -334,6 +429,10 @@ def main():
         events_json = build_events()
         sop_json = build_sop()
         beautification_json = build_beautification()
+        room_to_floor = {r: f["name"] for f in rooms_json["floors"] for r in f["rooms"]}
+        room_status = parse_room_status(read_optional_csv_rows(DATA / "room-status.csv"), room_to_floor)
+        building = parse_buildings(read_csv_rows(DATA / "buildings.csv"))[0]
+        registry_json = build_registry(building, rooms_json, room_status)
     except DataError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
@@ -344,6 +443,7 @@ def main():
     write_json(MODULES / "calendar" / "events.json", events_json)
     write_json(MODULES / "sop" / "sop.json", sop_json)
     write_json(MODULES / "beautification" / "config.json", beautification_json)
+    write_json(REGISTRY_PATH, registry_json)
 
 
 if __name__ == "__main__":

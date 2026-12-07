@@ -617,6 +617,13 @@ main {
   font-weight: 600;
 }
 
+/* Vacant or under renovation (data/room-status.csv): out of the rotation. */
+.floor-columns li.is-out-of-service,
+.today-status-row.is-out-of-service {
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
 .empty-state {
   color: var(--ink-muted);
   font-size: 0.95rem;

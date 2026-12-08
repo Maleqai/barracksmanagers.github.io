@@ -1,6 +1,6 @@
 name: Sync site data
 
-# The one data pipeline. Every hour, and whenever data/ or the scripts
+# The one data pipeline. Every 15 minutes, and whenever data/ or the scripts
 # change, it runs every step in a fixed order and commits what changed:
 #
 #   1. fetch_workbooks.py      building managers' Google Sheets -> data/buildings/<id>/
@@ -19,9 +19,12 @@ name: Sync site data
 
 on:
   schedule:
-    # Hourly, at the top of the hour (UTC). GitHub may start it a few
-    # minutes late under load.
-    - cron: "0 * * * *"
+    # Every 15 minutes, off the top of the hour. GitHub skips scheduled
+    # runs when it's busy (on Dec 7, 2026 "0 * * * *" ran once in 24 hours),
+    # and the top of the hour is its busiest time, so ask often and at odd
+    # minutes. Pages also read new Form answers directly, so residents
+    # don't wait for this run to see their checkmark.
+    - cron: "7,22,37,52 * * * *"
   push:
     branches: [main]
     paths:

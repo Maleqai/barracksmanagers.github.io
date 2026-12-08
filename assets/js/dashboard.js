@@ -350,6 +350,15 @@
       renderDateLine();
       renderHero();
       renderOnDuty();
+      // Then pick up reports made since the last sync (see addLiveCompletions).
+      const published = roster.completions;
+      return RL.addLiveCompletions(published, roster.rooms, roster.schedule, B.fetchText).then((fresh) => {
+        if (fresh === published) return;
+        roster.completions = fresh;
+        roster.completionsIndex = RL.buildCompletionsIndex(fresh);
+        renderHero();
+        renderOnDuty();
+      });
     })
     .catch(() => {
       document.getElementById("dutyHero").innerHTML =

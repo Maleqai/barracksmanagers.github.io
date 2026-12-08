@@ -223,7 +223,7 @@ above and commit -- no code changes needed.
 This powers the checkmarks on the roster page: residents fill out a
 **Google Form** (no login needed, so it's fine on a public site), Google
 drops each response into a linked **Google Sheet**, and a scheduled
-GitHub Action (`scripts/sync_completions.py`, run hourly by
+GitHub Action (`scripts/sync_completions.py`, run every 15 minutes by
 `.github/workflows/sync.yml`) reads that Sheet and publishes
 `modules/roster/<building>/completions.json`. It only ever publishes **room number +
 timestamp** — never who submitted it — matching how the rest of this site

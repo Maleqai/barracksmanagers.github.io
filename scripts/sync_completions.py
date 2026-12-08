@@ -247,6 +247,16 @@ def sync_building(building):
         "makeUpBusinessDays": make_up_business_days,
         "completions": [],
     }
+    if url and not building.workbook:
+        # The site also reads the published responses directly, so a
+        # report shows up within minutes instead of waiting for this sync:
+        # GitHub often runs the "hourly" schedule only every few hours.
+        # Same columns this script reads (see RosterLogic.addLiveCompletions).
+        output["live"] = {
+            "responsesCsvUrl": url,
+            "floorQuestion": FLOOR_QUESTION_HEADER,
+            "dutyDayQuestions": [DUTY_DAY_HEADER] + DUTY_DAY_HEADER_ALIASES,
+        }
 
     rows = None
     if building.workbook:

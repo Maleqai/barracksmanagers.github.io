@@ -191,6 +191,15 @@
     });
   }
 
+  // Text of a page on another site (a Google Sheet published as CSV),
+  // fresh every time. Rejects on a network or HTTP error.
+  function fetchText(url) {
+    return fetch(url, { cache: "no-store" }).then((r) => {
+      if (!r.ok) throw new Error(`${url}: ${r.status} ${r.statusText || "error"}`);
+      return r.text();
+    });
+  }
+
   // -------------------------------------------------------- buildings
   //
   // Each building has its own roster, draws, events and room registry,
@@ -332,5 +341,6 @@
     el,
     externalLink,
     fetchJson,
+    fetchText,
   };
 })(typeof window !== "undefined" ? window : globalThis);

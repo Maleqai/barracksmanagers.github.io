@@ -62,7 +62,7 @@ what to review before publishing anything sourced from an official system.
 
 ## Duty-completion tracking
 
-`modules/roster/<building>/completions.json` is generated on an **hourly schedule**
+`modules/roster/<building>/completions.json` is generated **every 15 minutes**
 (`.github/workflows/sync.yml` running `scripts/sync_completions.py`)
 by pulling responses from a Google Form linked to a published Google
 Sheet — this is a separate pipeline from the CSV sync above, since it
@@ -70,6 +70,13 @@ runs on a timer rather than only on a commit. See the
 [`completions-config.json` section of `data/README.md`](data/README.md#completions-configjson--letting-residents-mark-their-duty-done)
 for the full one-time Google Form/Sheet setup walkthrough; until that's
 done, the site simply shows no checkmarks and hides the report button.
+
+GitHub often runs scheduled workflows hours late, so the roster, Today and
+My room pages also read the published responses Sheet directly (the
+`live` block in `completions.json`) and credit new answers with the same
+rules as the script. A report shows up as soon as Google republishes the
+Sheet, usually within 5 minutes. If the Sheet can't be read, the pages
+fall back to `completions.json`.
 
 ## Leave/TDY unavailability tracking
 
@@ -122,7 +129,7 @@ docs/
   building-workbook-template.xlsx  Blank workbook for a new building manager
 .github/workflows/
   checks.yml               Runs the tests and a dry data build on every pull request
-  sync.yml                 The data pipeline: workbooks, build, Form syncs, schedules; hourly + on push
+  sync.yml                 The data pipeline: workbooks, build, Form syncs, schedules; every 15 min + on push
 site-data/
   buildings.json           Generated — the buildings pages can pick from
   <building>/registry.json Generated — rooms, vacant/renovation periods, ArMA link

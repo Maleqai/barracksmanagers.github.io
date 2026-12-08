@@ -86,3 +86,60 @@ test("upcoming unavailability is soonest first and drops ended ranges", () => {
   ] };
   assert.deepEqual(RL.getUpcomingUnavailability(data, "2026-12-07").map((u) => u.room), ["3", "1"]);
 });
+
+// ------------------------------------------------- live Form answers
+
+const live = {
+  responsesCsvUrl: "https://example.test/responses.csv",
+  floorQuestion: "Which floor's duty are you confirming as complete?",
+  dutyDayQuestions: ["Which duty day are you completing?", "What day are you completing for?"],
+};
+const csv = [
+  "﻿Timestamp,Which floor's duty are you confirming as complete?,What day are you completing for?",
+  "12/7/2026 17:19:25,Floor 1,12/3/2026", // make-up, 2 business days late
+  "12/7/2026 19:59:12,\"Floor 1, Floor 2\",12/7/2026",
+  "12/7/2026 21:31:17,Floor 2,12/7/2026", // later duplicate
+  "12/7/2026 9:00:00 PM,Floor 9,", // unknown floor
+  "12/7/2026 10:00:00,Floor 1,12/1/2026", // past the make-up window
+  "",
+].join("\r\n");
+
+test("parseCsv reads quoted fields, CRLF and a BOM", () => {
+  const rows = RL.parseCsv(csv);
+  assert.equal(rows.length, 5);
+  assert.equal(rows[1][live.floorQuestion], "Floor 1, Floor 2");
+  assert.equal(rows[0].Timestamp, "12/7/2026 17:19:25");
+});
+
+test("parseSheetTimestamp handles 24-hour and AM/PM", () => {
+  assert.deepEqual(RL.parseSheetTimestamp("12/7/2026 19:59:12"), { date: "2026-12-07", timestamp: "2026-12-07T19:59:12" });
+  assert.equal(RL.parseSheetTimestamp("12/7/2026 7:59:12 PM").timestamp, "2026-12-07T19:59:12");
+  assert.equal(RL.parseSheetTimestamp("12/7/2026 12:05:00 AM").timestamp, "2026-12-07T00:05:00");
+  assert.equal(RL.parseSheetTimestamp("nope"), null);
+  assert.equal(RL.parseSheetDate("2026-12-07"), "2026-12-07");
+  assert.equal(RL.parseSheetDate("25/12/2026"), "2026-12-25");
+});
+
+test("buildLiveCompletions follows the sync script's rules", () => {
+  const got = RL.buildLiveCompletions(RL.parseCsv(csv), live, rooms, schedule, 2);
+  const byKey = Object.fromEntries(got.map((c) => [`${c.room}|${c.date}`, c]));
+  assert.deepEqual(Object.keys(byKey).sort(), ["101|2026-12-03", "101|2026-12-07", "201|2026-12-07"]);
+  assert.equal(byKey["101|2026-12-03"].madeUpOn, "2026-12-07");
+  assert.equal(byKey["201|2026-12-07"].timestamp, "2026-12-07T19:59:12");
+  assert.equal(byKey["101|2026-12-07"].madeUpOn, undefined);
+});
+
+test("addLiveCompletions merges new reports and keeps published ones", async () => {
+  const data = Object.assign({}, completions, { live });
+  const merged = await RL.addLiveCompletions(data, rooms, schedule, () => Promise.resolve(csv));
+  const index = RL.buildCompletionsIndex(merged);
+  assert.ok(RL.getCompletion(index, "101", "2026-12-07"));
+  assert.equal(RL.getCompletion(index, "201", "2026-12-04").timestamp, "2026-12-04T09:00:00");
+  assert.equal(completions.completions.length, 1); // input not changed
+});
+
+test("addLiveCompletions falls back when the sheet can't be read or isn't set", async () => {
+  const data = Object.assign({}, completions, { live });
+  assert.equal(await RL.addLiveCompletions(data, rooms, schedule, () => Promise.reject(new Error("offline"))), data);
+  assert.equal(await RL.addLiveCompletions(completions, rooms, schedule, () => Promise.resolve(csv)), completions);
+});

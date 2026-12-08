@@ -157,7 +157,172 @@
     return missed;
   }
 
+  // ------------------------------------------------- live Form answers
+  //
+  // completions.json is only as fresh as the last sync run, and GitHub
+  // often runs the "hourly" sync only every few hours, so a duty reported
+  // at 5 PM could stay unchecked until the next morning (Dec 7, 2026).
+  // Pages therefore also read the Form's published responses sheet
+  // (completions.json "live", written by scripts/sync_completions.py) and
+  // credit new answers with the same rules as that script. If the sheet
+  // can't be read, the page just shows completions.json.
+
+  // RFC 4180 CSV (quoted fields, "" escapes, CRLF) -> array of objects
+  // keyed by the header row.
+  function parseCsv(text) {
+    const records = [];
+    let record = [];
+    let field = "";
+    let quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (quoted) {
+        if (ch === '"' && text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else if (ch === '"') {
+          quoted = false;
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"') {
+        quoted = true;
+      } else if (ch === ",") {
+        record.push(field);
+        field = "";
+      } else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        record.push(field);
+        records.push(record);
+        record = [];
+        field = "";
+      } else {
+        field += ch;
+      }
+    }
+    if (field !== "" || record.length) {
+      record.push(field);
+      records.push(record);
+    }
+    const headers = (records.shift() || []).map((h, i) => (i === 0 ? h.replace(/^﻿/, "") : h));
+    return records
+      .filter((r) => r.some((v) => v !== ""))
+      .map((r) => {
+        const row = {};
+        headers.forEach((h, i) => { row[h] = r[i] || ""; });
+        return row;
+      });
+  }
+
+  const pad2 = (n) => String(n).padStart(2, "0");
+
+  // A Sheet date ("12/7/2026", "2026-12-07", or "7/12/2026" when the day is
+  // over 12), tried in the order scripts/lib/sheets.py uses. -> "YYYY-MM-DD"
+  // or null.
+  function parseSheetDate(raw) {
+    const text = String(raw || "").trim().split(" ")[0];
+    let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
+    if (m) return validDate(+m[1], +m[2], +m[3]);
+    m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+    if (!m) return null;
+    return validDate(+m[3], +m[1], +m[2]) || validDate(+m[3], +m[2], +m[1]);
+  }
+
+  function validDate(y, mo, d) {
+    const date = new Date(Date.UTC(y, mo - 1, d));
+    if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
+    return `${y}-${pad2(mo)}-${pad2(d)}`;
+  }
+
+  // A Sheet "Timestamp" ("12/7/2026 19:59:12" or "12/7/2026 7:59:12 PM"),
+  // in the Sheet's timezone -> { date, timestamp } where timestamp matches
+  // the Python script's "2026-12-07T19:59:12", or null.
+  function parseSheetTimestamp(raw) {
+    const m = /^(\S+)\s+(\d{1,2}):(\d{2}):(\d{2})(?:\s*([AaPp])[Mm])?$/.exec(String(raw || "").trim());
+    if (!m) return null;
+    const date = parseSheetDate(m[1]);
+    let hour = +m[2];
+    if (m[5]) hour = (hour % 12) + (m[5].toLowerCase() === "p" ? 12 : 0);
+    if (!date || hour > 23) return null;
+    return { date, timestamp: `${date}T${pad2(hour)}:${m[3]}:${m[4]}` };
+  }
+
+  // Weekdays strictly after dutyDate, up to and including submittedDate.
+  function businessDaysAfter(dutyDate, submittedDate) {
+    let count = 0;
+    let day = dutyDate;
+    while (day < submittedDate) {
+      day = B.addDays(day, 1);
+      if (B.isWeekday(B.parseDate(day))) count++;
+    }
+    return count;
+  }
+
+  // Form response rows -> completion records, with the same rules as
+  // build_completions() in scripts/sync_completions.py: a report counts for
+  // the day it was sent unless a duty day is picked (a make-up, at most
+  // makeUpBusinessDays business days late), each ticked floor credits that
+  // floor's room on the duty day, and the first report of a room+day wins.
+  function buildLiveCompletions(rows, live, roomsData, scheduleData, makeUpBusinessDays) {
+    if (!rows.length || !(live.floorQuestion in rows[0])) return [];
+    const dutyHeader = (live.dutyDayQuestions || []).find((h) => h in rows[0]) || "";
+    const floors = new Set((roomsData.floors || []).map((f) => f.name));
+    const days = (scheduleData && scheduleData.days) || {};
+    const first = new Map();
+    rows.forEach((row) => {
+      const ts = parseSheetTimestamp(row.Timestamp);
+      if (!ts) return;
+      const dutyRaw = dutyHeader ? (row[dutyHeader] || "").trim() : "";
+      const dutyDate = dutyRaw ? parseSheetDate(dutyRaw) : ts.date;
+      if (!dutyDate || dutyDate > ts.date || businessDaysAfter(dutyDate, ts.date) > makeUpBusinessDays) return;
+      String(row[live.floorQuestion] || "").split(",").map((f) => f.trim()).forEach((floor) => {
+        if (!floors.has(floor)) return;
+        const room = (days[dutyDate] || {})[floor];
+        if (!room) return;
+        const key = `${room}|${dutyDate}`;
+        const existing = first.get(key);
+        if (existing && existing.timestamp <= ts.timestamp) return;
+        const record = { room, floor, date: dutyDate, timestamp: ts.timestamp, note: (row.Notes || row["Notes (optional)"] || "").trim() };
+        if (dutyDate !== ts.date) record.madeUpOn = ts.date;
+        first.set(key, record);
+      });
+    });
+    return Array.from(first.values());
+  }
+
+  // completionsData with live records added for any room+day it doesn't
+  // already have. Returns a new object; the published records always win.
+  function mergeCompletions(completionsData, liveCompletions) {
+    const merged = (completionsData.completions || []).slice();
+    const have = new Set(merged.map((c) => `${c.room}|${c.date}`));
+    liveCompletions.forEach((c) => {
+      if (!have.has(`${c.room}|${c.date}`)) merged.push(c);
+    });
+    return Object.assign({}, completionsData, { completions: merged });
+  }
+
+  // Resolves to completionsData plus anything newer in the live responses
+  // sheet, or to completionsData unchanged when there's no live sheet or it
+  // can't be read. fetchText(url) -> Promise<string> (Barracks.fetchText);
+  // passed in so this stays testable without a network.
+  function addLiveCompletions(completionsData, roomsData, scheduleData, fetchText) {
+    const live = completionsData && completionsData.live;
+    if (!live || !live.responsesCsvUrl || !live.floorQuestion) return Promise.resolve(completionsData);
+    const configured = completionsData.makeUpBusinessDays;
+    const businessDays = typeof configured === "number" ? configured : 2;
+    return fetchText(live.responsesCsvUrl)
+      .then((text) => mergeCompletions(
+        completionsData, buildLiveCompletions(parseCsv(text), live, roomsData, scheduleData, businessDays)))
+      .catch(() => completionsData);
+  }
+
   global.RosterLogic = {
+    parseCsv,
+    parseSheetDate,
+    parseSheetTimestamp,
+    buildLiveCompletions,
+    mergeCompletions,
+    addLiveCompletions,
     getAssignmentsForDate,
     getAssignmentForFloor,
     isBeyondSchedule,

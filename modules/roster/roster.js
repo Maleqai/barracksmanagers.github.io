@@ -474,6 +474,14 @@
       renderFloors();
       renderTasks();
       renderNotes();
+      // Then pick up reports made since the last sync (see addLiveCompletions).
+      return RL.addLiveCompletions(completions, rooms, schedule, B.fetchText).then((fresh) => {
+        if (fresh === completions) return;
+        completionsData = fresh;
+        completionsIndex = RL.buildCompletionsIndex(fresh);
+        renderTodayStatus();
+        renderView();
+      });
     })
     .catch((err) => {
       // Serving from disk (file://) also lands here; see the README.

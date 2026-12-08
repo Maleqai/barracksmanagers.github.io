@@ -252,6 +252,13 @@
       const saved = window.MyRoom.get();
       const fromUrl = new URL(window.location.href).searchParams.get("room");
       if (fromUrl || saved) showRoom(fromUrl || saved);
+      // Then pick up reports made since the last sync (see addLiveCompletions).
+      return RL.addLiveCompletions(completions, rooms, schedule, B.fetchText).then((fresh) => {
+        if (fresh === completions) return;
+        data.completions = fresh;
+        data.completionsIndex = RL.buildCompletionsIndex(fresh);
+        if (!view.hidden) showRoom(input.value);
+      });
     })
     .catch((err) => {
       roomError.textContent = `Couldn't load the roster (${err.message}).`;

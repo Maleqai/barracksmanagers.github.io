@@ -70,7 +70,40 @@
       ]
     }
   ],
-  "roomStatus": [],
+  "roomStatus": [
+    {
+      "room": "112",
+      "floor": "Floor 1",
+      "status": "renovation",
+      "from": "2026-12-11",
+      "until": "",
+      "note": "in IBOM queue"
+    },
+    {
+      "room": "305",
+      "floor": "Floor 3",
+      "status": "renovation",
+      "from": "2026-12-11",
+      "until": "",
+      "note": "in IBOM queue"
+    },
+    {
+      "room": "308",
+      "floor": "Floor 3",
+      "status": "renovation",
+      "from": "2026-12-11",
+      "until": "",
+      "note": "in IBOM queue"
+    },
+    {
+      "room": "314",
+      "floor": "Floor 3",
+      "status": "vacant",
+      "from": "2026-12-11",
+      "until": "",
+      "note": "SGT Preece ghosting"
+    }
+  ],
   "workOrders": {
     "armaUrl": "https://www.armymaintenance.com"
   }

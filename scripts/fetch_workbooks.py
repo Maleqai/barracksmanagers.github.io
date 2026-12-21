@@ -34,8 +34,6 @@ import io
 import json
 import sys
 import tempfile
-import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -44,6 +42,7 @@ import sync_completions
 import sync_unavailability
 from lib import ScriptError
 from lib.buildings import load_buildings
+from lib.fetch import read_url
 from lib.files import to_json_text, write_if_changed, write_text
 from lib.xlsx import excel_date, excel_datetime, excel_text, excel_time, read_workbook
 
@@ -233,9 +232,8 @@ def workbook_to_files(tabs):
 
 def download(url):
     try:
-        with urllib.request.urlopen(url, timeout=60) as resp:
-            return resp.read()
-    except urllib.error.URLError as e:
+        return read_url(url, timeout=60)
+    except OSError as e:  # URLError, or a timeout while reading
         raise WorkbookError(f"Couldn't download the workbook ({e}). Is it still published to the web?")
 
 

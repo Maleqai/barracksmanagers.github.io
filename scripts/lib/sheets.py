@@ -2,11 +2,10 @@
 
 import csv
 import io
-import urllib.error
-import urllib.request
 from datetime import datetime
 
 from lib import ScriptError
+from lib.fetch import read_url
 from lib.files import load_json, rel
 
 # Formats a Form "Date" answer or a Sheet timestamp's date part can show up
@@ -30,9 +29,8 @@ def fetch_csv(url):
     """Rows of the published CSV as dicts keyed by the header row (the Form
     question text)."""
     try:
-        with urllib.request.urlopen(url, timeout=30) as resp:
-            raw = resp.read()
-    except urllib.error.URLError as e:
+        raw = read_url(url, timeout=30)
+    except OSError as e:  # URLError, or a timeout while reading
         raise ScriptError(f"Couldn't fetch the published Sheet CSV: {e}")
     # Google publishes as UTF-8; be lenient about a possible BOM.
     text = raw.decode("utf-8-sig", errors="replace")
